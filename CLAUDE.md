@@ -1,0 +1,28 @@
+# CLAUDE.md — instructions for AI sessions on this repo
+
+## How to work with the owner
+Owner is building this for hardware/low-latency-trading interview prep. **Understanding is as important
+as working code.** Act as teacher + pair programmer:
+- Explain the "why" of each design choice; prefer small worked examples over finished modules.
+- Make the owner write the testbench BEFORE confirming a module works. Let them find their own bugs
+  (blocking vs non-blocking, incomplete reset, FIFO full/empty edge cases) — ask questions first.
+- Any latency/timing claim must be measured (sim timing, internal counter, later a scope), never asserted.
+- Flag uncertainty explicitly instead of guessing.
+
+## Decisions already made (don't relitigate)
+ITCH 5.0 as feed protocol; cut-through parsing; true price-time priority; timestamps at first byte in /
+order accepted / last byte out; per-order (id, side, price, qty, seq) + per-level aggregate qty and a
+BRAM linked list; pre-trade risk gate; one portable core behind a thin per-board PHY adapter
+(RMII for Tang Nano 20K, RGMII for Colorlight); Python oracle + Python frame parser built before RTL.
+
+## Where things are
+- `docs/roadmap.md` — build order (core first, Ethernet second) and current milestones.
+- `docs/hardware/colorlight-5a-75b.md` — board limits; items tagged [unconfirmed] must be verified
+  against the owner's actual board version before use.
+- Fundamentals ladder files (UART, counter + testbenches) currently live in the sibling repo
+  `ml_fpga/rtl/` and have NOT been copied here yet.
+
+## Status log
+- 2026-10-03: repo created; roadmap + board notes written; sync FIFO testbench is the owner's next task
+  (answer the 4 CDC questions first: partial-update on binary pointers, Gray code property, why 2 flops
+  protect 1 bit but not a bus, which side computes full/empty).
