@@ -1,0 +1,14 @@
+# simulation / synthesis outputs
+*.vvp
+*.vcd
+*.fst
+*.log
+build/
+sim/out/
+*.bit
+*.svf
+*.json
+!docs/**/*.json
+*.config
+__pycache__/
+.venv/

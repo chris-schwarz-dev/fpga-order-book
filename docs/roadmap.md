@@ -1,0 +1,46 @@
+# Roadmap — build order and why
+
+**Principle:** understanding > functionality. Each milestone ends with (a) a self-checking testbench or
+Python test written by the owner, (b) a measured number or diff against an oracle, (c) the owner able to
+explain the design choice out loud (interview prep).
+
+## Recommended order: order-book core first, Ethernet second
+
+Reasons:
+1. **The core is the interview content.** Price-time priority, BRAM linked lists, cut-through parsing,
+   per-stage latency are the talking points. Ethernet is plumbing.
+2. **V2 (BRAM-fed) exists precisely to decouple the two.** Build V2's shape first and the core never
+   depends on PHY bring-up luck.
+3. **Ethernet bring-up has the highest hardware-debug risk** (RGMII delays, pinout per board version).
+   Do it with a working core waiting behind it, so every failure is localized.
+4. A Python oracle + Python frame parser exist before RTL: cheap, and they define "correct".
+
+Mitigation for the risk of leaving Ethernet too late: do one tiny **"hello wire" spike** early (M3
+below) so the PHY/pinout unknowns surface while the core is still simple.
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Fundamentals ladder: comb logic, counter, UART (done) → sync FIFO → async FIFO → byte-stream frame parser → toy sorted-insert | Self-checking TBs written by owner; async FIFO tested with unrelated clock ratios |
+| M1 | **Python reference order book** (price-time priority, add/cancel/execute/replace) + ITCH 5.0 message parser + sample-file replay | Unit tests; book state dump format defined (this is the diff target later) |
+| M2 | **Python Ethernet/IPv4/UDP frame parser + frame builder** (pcap in/out) | Parses a real capture; CRC32 verified |
+| M3 | **Hello-wire spike** on the Colorlight: RGMII RX → count/blink, then ARP/UDP echo. Fix pinout + PHY delay questions in `docs/hardware` | Measured: frames received count matches sender; hardware version recorded |
+| M4 | Matching core in sim: BRAM-backed levels + per-level linked list, ITCH-subset input, cut-through | Hardware-sim book state == Python book state on the same input, per-message |
+| M5 | **V2 on board**: core fed from BRAM replay; hardware timestamp counter; read latency out | Latency in cycles measured by internal counter AND cross-checked externally (scope/logic analyzer) |
+| M6 | Pre-trade risk gate (size/price collar) | Directed + randomized tests vs Python |
+| M7 | **V1**: RGMII MAC (RX+TX, CRC32) + async FIFO into core; acks/fills out the 2nd port | End-to-end: Python sender → port A → acks on port B; per-stage latency table (wire→accepted→egress) |
+| M8 | Tang Nano 20K + RMII adapter (optional second target) | Same core, different adapter only |
+
+## Port usage (open decision — owner changed their mind this session)
+
+Original plan: port A = market-data/order ingest, port B = acks/fills egress.
+New idea: port B = control/strategy side (update book software, run ML/strategies on a host).
+
+These are compatible if port B carries both: egress acks/fills **and** (later) host→FPGA control
+messages. For the interview, the clean story is **hot path (port A→core→port B) stays in hardware;
+strategies/ML run on a host that consumes port B and sends parameters back.** Keep ML out of the
+fabric hot path. Decide before M7; record the decision here.
+
+## Reference docs
+- `docs/hardware/colorlight-5a-75b.md` — board facts, limits, what is still unconfirmed
