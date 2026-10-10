@@ -43,4 +43,6 @@ strategies/ML run on a host that consumes port B and sends parameters back.** Ke
 fabric hot path. Decide before M7; record the decision here.
 
 ## Reference docs
+- `docs/architecture.md` — module inventory, interfaces, clock domains, budgets, open questions
+- `docs/specs/` — per-module specs (M0 modules written; later ones written just in time)
 - `docs/hardware/colorlight-5a-75b.md` — board facts, limits, what is still unconfirmed

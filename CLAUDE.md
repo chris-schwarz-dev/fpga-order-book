@@ -17,6 +17,8 @@ BRAM linked list; pre-trade risk gate; one portable core behind a thin per-board
 
 ## Where things are
 - `docs/roadmap.md` — build order (core first, Ethernet second) and current milestones.
+- `docs/architecture.md` — module layout + interfaces + open questions (proposal v1, 2026-10-10).
+- `docs/specs/` — per-module specs; behaviour only, owner writes RTL + TBs.
 - `docs/hardware/colorlight-5a-75b.md` — board limits; items tagged [unconfirmed] must be verified
   against the owner's actual board version before use.
 - Fundamentals ladder files (UART, counter + testbenches) currently live in the sibling repo
