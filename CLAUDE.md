@@ -24,7 +24,17 @@ BRAM linked list; pre-trade risk gate; one portable core behind a thin per-board
 - Fundamentals ladder files (UART, counter + testbenches) currently live in the sibling repo
   `ml_fpga/rtl/` and have NOT been copied here yet.
 
+## Learning material (where theory vs design docs go)
+- Theory to learn and retain (CDC, Gray code, hashing, linked lists, ITCH semantics) lives in the sibling
+  repo `pi-learning` -> Obsidian vault (skills: `teach-claude`, `visualize`, `project-prep`). Run those
+  skills from `pi-learning`; do not copy them or duplicate theory notes into this repo.
+- Diagrams/docs describing THIS design (block diagrams, FSMs, pointer timing, op sequences) live in
+  `docs/` as Mermaid (or WaveDrom/ASCII for timing).
+
 ## Status log
 - 2026-10-03: repo created; roadmap + board notes written; sync FIFO testbench is the owner's next task
   (answer the 4 CDC questions first: partial-update on binary pointers, Gray code property, why 2 flops
   protect 1 bit but not a bus, which side computes full/empty).
+- 2026-11-10: M0 prim TBs written, all 24 param runs pass (`rtl/sim/run_tests.sh`). Python: oracle done;
+  test_codec, itch/replay, gen/stimulus written. Owner's next task: write `python/itch/codec.py` from
+  `docs/specs/codec.md` until `python -m pytest python/tests -q` is green.

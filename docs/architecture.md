@@ -124,6 +124,34 @@ Directory proposal under `rtl/src/`: `prim/`, `eth/`, `itch/`, `book/`, `risk/`,
 | `book_dump` | top | Dump book state over UART in the oracle's dump format | Format identical to the Python dump (that is the diff target) | M4 | yes (`dump_ctrl`) |
 | `top_v2` / `top_v1` | top | Wiring only | No logic beyond reset/clock plumbing | M5 / M7 | yes |
 
+### 4a. RTL modules implied elsewhere but missing above (added 2026-11-10)
+| Module | Dir | Purpose | Key spec points | Milestone | ml_fpga |
+|---|---|---|---|---|---|
+| `reset_sync` | prim | Per-domain reset synchroniser (§2 requires one per async domain) | Async assert / sync deassert or fully sync — choose and justify; `bit_sync` is for levels only | M0/M3 | partial (`clk_reset_gen`) |
+| `clk_gen` | top | PLL wrapper producing core_clk / tx_clk | ECP5 `EHXPLLL`; lock feeds reset release | M3/M5 | partial (Gowin rPLL) |
+| `symbol_filter` | itch | ITCH carries every stock; book is per symbol | Filter on stock locate (or decide multi-symbol and say what it costs) | M4 | new |
+| `event_fifo` | book | Burst absorber engine → formatter (in §1 diagram) | = `sync_fifo` | M4 | — |
+| `stats_counters` | top | Where "overflow is counted, never silent" lives | Drop/gap/overflow/collision counters, readable over UART | M4/M5 | new |
+| `latency_readout` | top | Turn timestamp pairs into numbers you can read | min/max/histogram over N messages, out over UART | M5 | partial (`cycle_counter`) |
+| `uart_tx` | prim | Debug/dump output | Copy owner's `ml_fpga/rtl/src/uart_tx.v` | M4 | yes |
+| `arp_responder` / `udp_echo` | eth | M3 hello-wire spike (ARP so the host can address the board, echo to prove RX+TX) | Spike quality; may be thrown away | M3 | new |
+
+**Conditional modules** (exist only depending on decisions): `match_unit` (§0.1 = matching engine),
+`moldudp64_rx` (§0.2 = MoldUDP64), `risk_gate` position (§0.1), `host_ctrl_rx` (roadmap port-B decision:
+host→FPGA control/parameters, M7+).
+
+### 4b. Python modules (`python/`, built before the RTL they check)
+| Module | Purpose | Milestone | Who writes it |
+|---|---|---|---|
+| `itch/codec` | Encode/decode ITCH 5.0 subset (A/F/D/X/E/C/U) | M1 | Claude |
+| `book/oracle` | Reference book, price-time priority; defines the book-dump format | M1 | **Owner** (core logic), Claude scaffolds + tests |
+| `itch/replay` | Read a sample ITCH file, drive the oracle | M1 | Claude |
+| `gen/stimulus` | Random valid message streams + edge cases | M1/M4 | Claude |
+| `net/frames` | Eth/IPv4/UDP(+Mold) parse/build, CRC32, pcap in/out | M2 | Claude |
+| `tools/sender` | Send frames to the board | M3/M7 | Claude |
+| `tools/hexgen` | `$readmemh` images for `replay_bram` and testbenches | M4/M5 | Claude |
+| `tools/diff_dump` | Compare RTL dump (sim or UART) vs oracle, per message | M4 | Claude |
+
 ## 5. Clock domains and the timestamp problem
 
 | Domain | Source | Contains |
