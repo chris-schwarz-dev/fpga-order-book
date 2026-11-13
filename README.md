@@ -19,8 +19,10 @@ Open toolchain: Icarus Verilog, GTKWave, yosys, nextpnr-ecp5, prjtrellis, openFP
 rtl/src, rtl/sim   Verilog sources and testbenches
 python/            reference order book, ITCH + Ethernet parsers
 sim/               scripts / generated sim output (ignored)
-docs/              roadmap, hardware notes
+docs/              roadmap, architecture, specs, diagrams, reference PDFs
 ```
+
+How it works, in pictures: [`docs/diagrams/`](docs/diagrams/README.md).
 
 Start with [`docs/roadmap.md`](docs/roadmap.md) and
 [`docs/hardware/colorlight-5a-75b.md`](docs/hardware/colorlight-5a-75b.md).

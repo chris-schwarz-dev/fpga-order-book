@@ -78,8 +78,8 @@ synchronisation.
 
 ## 3. Throughput budget (derive this, don't trust it)
 
-Gigabit Ethernet delivers 1 byte per 125 MHz cycle. ITCH message sizes **[verify against NASDAQ
-TotalView-ITCH 5.0 spec]**: Delete `D` 19 B, Cancel `X` 23 B, Add `A` 36 B, Executed `E` 31 B,
+Gigabit Ethernet delivers 1 byte per 125 MHz cycle. ITCH message sizes (verified against
+`docs/reference/itch-5.0-spec.pdf`, 2026-11-13): Delete `D` 19 B, Cancel `X` 23 B, Add `A` 36 B, Executed `E` 31 B,
 Replace `U` 35 B. MoldUDP64 prefixes each message with a 2-byte length.
 
 Worst sustained rate = many tiny messages packed in one packet: 19 + 2 = **21 cycles per message**
