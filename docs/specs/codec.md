@@ -7,8 +7,9 @@ codec bugs all caught). `codec.py` itself is the owner's task -- this file is th
 Run: `python -m pytest python/tests -q` from the repo root. `python/itch/` needs no `__init__.py`
 (same as `book/`).
 
-**[unconfirmed]** Offsets and BinaryFILE framing (2-byte big-endian length per message) are from memory
-of the ITCH 5.0 spec -- verify against the NASDAQ spec PDF; the test vectors depend on them.
+**Verified 2026-11-13:** all offsets/lengths below match `docs/reference/itch-5.0-spec.pdf` (sections 1.3-1.4).
+BinaryFILE framing (2-byte big-endian length per message) is a NASDAQ file convention, not part of the
+ITCH spec itself; it is identical to the MoldUDP64 message block (`docs/reference/moldudp64-spec.pdf`).
 
 ---
 
