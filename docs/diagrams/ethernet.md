@@ -39,9 +39,11 @@ flowchart LR
 | MoldUDP64 | 20 | session (10 B), sequence of 1st msg (8 B), message count (2 B) | `docs/reference/moldudp64-spec.pdf` |
 | ITCH block | 2 + msg | 2-byte length, then the message | same |
 
-The minimum Ethernet payload is 46 B. A short frame (for example a Mold heartbeat with 0 messages) is
-**padded with zeros**. The receiver therefore has to use the IPv4 **total length** field, not the frame
-length, to find where the real data ends.
+The minimum Ethernet payload is 46 B, and shorter payloads are **padded with zeros**. Our own frames never
+need it: IPv4 + UDP + Mold headers alone are 48 B, so even a heartbeat with 0 messages is a 62 B frame
+(measured with `build_frame`). The receiver must still use the IPv4 **total length** field, not the frame
+length, to find where the real data ends. Other senders pad short frames, and capture tools or NICs may
+append trailer bytes.
 
 ## 2. Python model: build top-down, parse bottom-up (built: `python/net/`)
 

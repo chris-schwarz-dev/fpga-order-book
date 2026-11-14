@@ -31,6 +31,8 @@ declare -A DIRS=(
   [async_fifo]=prim
   [byte_frame_parser]=prim
   [sorted_insert]=prim
+  [crc32_byte]=eth
+  [eth_mac]=eth
 )
 declare -A FILES=(
   [sync_fifo]="$SRC/prim/sync_fifo.v"
@@ -40,6 +42,8 @@ declare -A FILES=(
   [async_fifo]="$SRC/prim/async_fifo.v"
   [byte_frame_parser]="$SRC/prim/byte_frame_parser.v"
   [sorted_insert]="$SRC/prim/sorted_insert.v"
+  [crc32_byte]="$SRC/eth/crc32_byte.v"
+  [eth_mac]="$SRC/eth/eth_mac.v $SRC/eth/crc32_byte.v"
 )
 # space-separated parameter sets; empty or missing = run once with TB defaults
 declare -A PARAMS=(
@@ -50,9 +54,10 @@ declare -A PARAMS=(
   # wr faster | rd faster | near-equal non-integer ratio + phase | bigger DEPTH
   [async_fifo]="WR_HALF=4000,RD_HALF=6500 WR_HALF=7000,RD_HALF=3000 WR_HALF=5000,RD_HALF=5130,RD_PHASE=1700 DEPTH=16,WR_HALF=3300,RD_HALF=4100,RD_PHASE=900"
   [byte_frame_parser]="DROP_W=16 DROP_W=3"
+  [eth_mac]="CNT_W=16 CNT_W=3"
   [sorted_insert]="N=8,KEY_W=16,ASCENDING=0 N=8,KEY_W=16,ASCENDING=1 N=4,KEY_W=5,ASCENDING=0 N=16,KEY_W=8,ASCENDING=1"
 )
-ORDER="sync_fifo bit_sync reset_sync bram_sdp async_fifo byte_frame_parser sorted_insert"
+ORDER="sync_fifo bit_sync reset_sync bram_sdp async_fifo byte_frame_parser sorted_insert crc32_byte eth_mac"
 
 [ $# -gt 0 ] && ORDER="$*"
 fails=0
