@@ -9,7 +9,46 @@ check the schematic or the board itself before relying on it.
 **TODO (owner):** read the PCB silkscreen/sticker for the hardware version (v6.1 / v7.0 / v8.0 / v8.2 for
 5A-75B; v6.0/v8.0 or v7.1 for 5A-75E) and the PHY chip marking, then fill in here:
 
-- Board: `_____`  Version: `_____`  PHY marking: `_____`  FPGA package marking: `_____`
+- Board: `5A-75B`  Version: `v8.2` (PCB silkscreen, owner 2026-11-14)  PHY marking: read as `8211FP / OB1CSH5 / GP27` (no Realtek "8211FP" exists as far as a search
+  found; most likely `8211FD` with the D misread. Re-read with a magnifier or a photo)  FPGA marking: `_____`
+
+## Owner's board: 5A-75B v8.2 (from LiteX, fetched 2026-11-14)
+
+Source: `litex-boards` `platforms/colorlight_5a_75b.py` (last changed 2025-01-04) and
+`targets/colorlight_5a_75x.py`, plus `liteeth` `phy/parallel/rgmii/ecp5.py`. LiteX supports `--revision=8.2`
+and uses **the v8.0 pinout unchanged** for it. "[LiteX]" = stated in that code. It is the best source
+available, but it has not been checked on this board yet.
+
+| Item | v8.2 value | Status |
+|---|---|---|
+| FPGA device | `LFE5U-25F-7BG256I`: speed grade **7** (v8.0 is grade 6), industrial temp, CABGA256 | [LiteX]; confirm against the chip marking |
+| PHY | **Realtek RTL8211FD** (comment on the v8.0 Ethernet pins) | [LiteX]; **read the chip marking** before relying on it |
+| Clock | 25 MHz on `P6` | [LiteX] |
+| User LED (active low) | `T6` | [LiteX]: use it for the M3 frame-count blink. **Also LiteX's UART TX** ("J19 DATA_LED-"): the LED doubles as the debug UART |
+| UART RX | `R7` (the button pin, "J19 KEY+") | [LiteX]; we only need TX |
+| User button (active low) | `R7` | [LiteX] |
+| SDRAM | 1 × M12L64322A (2M×32), not the 2×1M×16 listed below for older versions | [LiteX] (unused: BRAM-only design) |
+| SPI flash | W25Q32JV (32 Mbit) | [LiteX] |
+
+RGMII pins (both PHYs share one MDIO bus; PHY reset `R6` is commented out in LiteX):
+
+| Signal | Port 0 (`eth 0`) | Port 1 (`eth 1`) |
+|---|---|---|
+| `rx_clk` (from PHY, 125 MHz) | `J1` | `M16` |
+| `rx_ctl` | `J2` | `P16` |
+| `rx_data[3:0]` | `K2 J3 K1 K3` | `M15 R16 L15 L16` |
+| `tx_clk` (from FPGA) | `L1` | `J16` |
+| `tx_ctl` | `L2` | `K14` |
+| `tx_data[3:0]` | `M2 M1 P1 R1` | `K16 J15 J14 K15` |
+| `mdc` / `mdio` | `R5` / `T4` (shared) | same |
+
+RGMII clock delay, as LiteX handles it (this answers the "who adds the 2 ns" question for this board):
+- **RX:** the FPGA delays `rx_ctl` and `rx_data` by **2 ns** with `DELAYG` primitives (80 taps × 25 ps,
+  `DEL_MODE = "SCLK_ALIGNED"`), and then captures them with `IDDRX1F`.
+- **TX:** the colorlight target passes `tx_delay = 0`, so the FPGA adds **no** TX delay. The **PHY's internal TX
+  delay** must be on (RTL8211F: set by strap or register; verify).
+- LiteEth reads link speed from RGMII **in-band status** (what the PHY drives on RXD between frames). Our
+  design must either force 1 Gb or check that status, because at 100 Mb RGMII runs at 25 MHz.
 
 Version matters: **pinout and PHY chip differ between versions**, and RGMII timing/delay handling
 depends on the PHY.
@@ -79,4 +118,7 @@ matching engine) is shared.
 - Hackaday write-up — https://hackaday.com/2020/01/24/new-part-day-led-driver-is-fpga-dev-board-in-disguise/
 - 1BitSquared forum thread — https://forum.1bitsquared.com/t/colorlight-5a-75b-as-a-fpga-development-platform/141
 - stm32world wiki — https://stm32world.com/wiki/ColorLight_5A-75B
-- LiteX-boards (pin/clock definitions, authoritative per-revision source; I could not fetch it this session — fetch it next time)
+- LiteX-boards (pin/clock definitions, authoritative per-revision source), fetched 2026-11-14:
+  https://github.com/litex-hub/litex-boards/blob/master/litex_boards/platforms/colorlight_5a_75b.py and
+  https://github.com/litex-hub/litex-boards/blob/master/litex_boards/targets/colorlight_5a_75x.py
+- LiteEth ECP5 RGMII PHY (delay handling): https://github.com/enjoy-digital/liteeth/blob/master/liteeth/phy/parallel/rgmii/ecp5.py
