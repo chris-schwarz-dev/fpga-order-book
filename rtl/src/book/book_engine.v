@@ -1,9 +1,128 @@
-Step 1: file skeleton
+`timescale 1ns/1ps
+module book_engine #(
+    parameter SLOT_W = 10,
+    parameter N      = 16,          // levels per side
+    parameter B_W    = 9,           // order_map buckets = 2**B_W
+    parameter WAYS   = 4,
+    parameter TS_W   = 32,
+    parameter CNT_W  = 16
+)(
+    input  wire              clk,
+    input  wire              rst,
+    input  wire [TS_W-1:0]   ts_now,
 
-Copy the header, localparams, the m_* latches and the order_map / free_list / order_store instances from docs/specs/book_engine.md §3, lines 61–181. Add one register the spec forgets: reg [SLOT_W-1:0] t_lat;.
+    // ---- from msg_fifo (sync_fifo pop interface, fields unpacked in core_top) ----
+    input  wire              msg_empty,
+    output reg               msg_pop,
+    input  wire              msg_valid,       // = msg_fifo.rd_valid, 1 cycle after msg_pop
+    input  wire [2:0]        msg_kind,        // K_ADD 0, K_EXEC 1, K_CANCEL 2, K_DELETE 3, K_REPLACE 4
+    input  wire [63:0]       msg_ref,         // U: old ref
+    input  wire [63:0]       msg_new_ref,
+    input  wire              msg_side,        // 0 = B, 1 = S (A/F only)
+    input  wire [31:0]       msg_shares,
+    input  wire [31:0]       msg_price,
+    input  wire [TS_W-1:0]   msg_ts_in,
 
-The spec leaves the level_book instances as /* ... */. Here they are complete, matched to your level_book.v ports:
-    // ---- level_book x2 ----
+    // ---- one record per finished message ----
+    output reg               done_valid,
+    output reg  [2:0]        done_kind,
+    output reg  [3:0]        done_result,
+    output reg  [TS_W-1:0]   done_ts_in,
+    output reg  [TS_W-1:0]   done_ts_out,     // ts_now in S_DONE
+    output reg  [4:0]        done_cycles,     // cycles from S_LOAD to S_DONE (measured cost per op)
+
+    // ---- book state (for core_top, dump, TB) ----
+    output wire              bid_vld,
+    output wire [31:0]       bid_price,
+    output wire [32+SLOT_W-1:0] bid_agg,
+    output wire              ask_vld,
+    output wire [31:0]       ask_price,
+    output wire [32+SLOT_W-1:0] ask_agg,
+    output wire [N*(4*SLOT_W+66)-1:0] bid_levels,  // level_book.levels, entry = {vld, price, agg, head, tail, cnt}
+    output wire [N*(4*SLOT_W+66)-1:0] ask_levels,
+    output wire              ready,           // order_map finished its clear walk
+    output wire              degraded,        // either level_book dropped a level
+
+    // ---- counters (saturating) ----
+    output reg  [CNT_W-1:0]  cnt_ok,
+    output reg  [CNT_W-1:0]  cnt_unknown,
+    output reg  [CNT_W-1:0]  cnt_dup,
+    output reg  [CNT_W-1:0]  cnt_bad_add,
+    output reg  [CNT_W-1:0]  cnt_bad_qty,
+    output reg  [CNT_W-1:0]  cnt_overfill,
+    output reg  [CNT_W-1:0]  cnt_overcancel,
+    output reg  [CNT_W-1:0]  cnt_map_full,
+    output reg  [CNT_W-1:0]  cnt_no_slot,
+    output reg  [4:0]        max_cycles       // worst done_cycles seen
+);
+
+    localparam [2:0] K_ADD = 0, K_EXEC = 1, K_CANCEL = 2, K_DELETE = 3, K_REPLACE = 4;
+    localparam [3:0] R_OK = 0, R_UNKNOWN = 1, R_DUP = 2, R_BAD_ADD = 3, R_BAD_QTY = 4,
+                     R_OVERFILL = 5, R_OVERCANCEL = 6, R_MAP_FULL = 7, R_NO_SLOT = 8;
+    localparam [1:0] M_LOOKUP = 0, M_INSERT = 1, M_DELETE = 2;          // order_map ops
+    localparam [1:0] L_ADD = 0, L_REDUCE = 1, L_REMOVE = 2;             // level_book ops
+    localparam [SLOT_W-1:0] NULL = {SLOT_W{1'b1}};
+    localparam [CNT_W-1:0] CNT_MAX = {CNT_W{1'b1}};
+
+    localparam [3:0] S_IDLE = 0, S_LOAD = 1,
+                     S_A_W1 = 2, S_A_MAP = 3, S_A_LVL = 4, S_A_LINK = 5,
+                     S_R_W1 = 6, S_R_MAP = 7, S_R_NODE = 8,
+                     S_U_W1 = 9, S_U_MAP1 = 10, S_U_MAP2 = 11, S_U_INS = 12,
+                     S_DONE = 13;
+
+    reg [3:0] state;
+
+    // latched message
+    reg [2:0]  m_kind;   reg [63:0] m_ref, m_new_ref;   reg m_side;
+    reg [31:0] m_shares, m_price;   reg [TS_W-1:0] m_ts_in;
+    reg [SLOT_W-1:0] m_slot;        // slot of the order being worked on
+    reg        m_reuse;             // U: the new order reuses the old order's slot (no alloc)
+    reg [3:0]  m_result;
+    reg [4:0]  m_cycles;
+    reg [SLOT_W-1:0] t_lat;         // FIX: was used but never declared (old tail, latched in S_A_LVL)
+    reg        over, full, partial; // FIX: S_R_NODE decode, set in always @(*), read in the clocked block
+    reg        do_remove;           // FIX: REMOVE_NODE requested (S_R_NODE full / S_U_MAP2), see end of always @(*)
+
+    // ---- order_map ----
+    reg               map_req_valid;   reg [1:0] map_req_op;
+    reg  [63:0]       map_req_ref;     reg [SLOT_W-1:0] map_req_slot;
+    wire              map_ready, map_resp_valid, map_resp_hit, map_resp_full;
+    wire [1:0]        map_resp_op;     wire [63:0] map_resp_ref;  wire [SLOT_W-1:0] map_resp_slot;
+    wire [CNT_W-1:0]  map_cnt_full, map_cnt_dup, map_cnt_miss;  wire [SLOT_W:0] map_occupancy;
+    order_map #(.SLOT_W(SLOT_W), .B_W(B_W), .WAYS(WAYS), .CNT_W(CNT_W)) u_map (
+        .clk(clk), .rst(rst), .ready(map_ready),
+        .req_valid(map_req_valid), .req_op(map_req_op), .req_ref(map_req_ref), .req_slot(map_req_slot),
+        .resp_valid(map_resp_valid), .resp_op(map_resp_op), .resp_ref(map_resp_ref),
+        .resp_hit(map_resp_hit), .resp_slot(map_resp_slot), .resp_full(map_resp_full),
+        .cnt_full(map_cnt_full), .cnt_dup(map_cnt_dup), .cnt_miss(map_cnt_miss), .occupancy(map_occupancy));
+
+    // ---- free_list ----
+    reg               fl_alloc, fl_free_valid;   reg [SLOT_W-1:0] fl_free_slot;
+    wire              fl_alloc_ready;  wire [SLOT_W-1:0] fl_alloc_slot;  wire [SLOT_W:0] fl_free_count;
+    wire [CNT_W-1:0]  fl_cnt_empty, fl_cnt_bad_free;
+    free_list #(.SLOT_W(SLOT_W), .CNT_W(CNT_W)) u_free (
+        .clk(clk), .rst(rst), .alloc(fl_alloc), .alloc_ready(fl_alloc_ready), .alloc_slot(fl_alloc_slot),
+        .free_valid(fl_free_valid), .free_slot(fl_free_slot), .free_count(fl_free_count),
+        .cnt_empty(fl_cnt_empty), .cnt_bad_free(fl_cnt_bad_free));
+
+    // ---- order_store ----
+    reg               st_rd_en;        reg [SLOT_W-1:0] st_rd_slot;
+    wire              st_rd_valid, st_rd_side;  wire [31:0] st_rd_price, st_rd_qty;
+    wire [SLOT_W-1:0] st_rd_prev, st_rd_next;
+    reg               st_data_we;      reg [SLOT_W-1:0] st_data_slot;  reg st_data_side;
+    reg  [31:0]       st_data_price, st_data_qty;
+    reg               st_prev_we;      reg [SLOT_W-1:0] st_prev_slot, st_prev_val;
+    reg               st_next_we;      reg [SLOT_W-1:0] st_next_slot, st_next_val;
+    order_store #(.SLOT_W(SLOT_W)) u_store (
+        .clk(clk), .rst(rst),
+        .rd_en(st_rd_en), .rd_slot(st_rd_slot), .rd_valid(st_rd_valid), .rd_side(st_rd_side),
+        .rd_price(st_rd_price), .rd_qty(st_rd_qty), .rd_prev(st_rd_prev), .rd_next(st_rd_next),
+        .data_we(st_data_we), .data_slot(st_data_slot), .data_side(st_data_side),
+        .data_price(st_data_price), .data_qty(st_data_qty),
+        .prev_we(st_prev_we), .prev_slot(st_prev_slot), .prev_val(st_prev_val),
+        .next_we(st_next_we), .next_slot(st_next_slot), .next_val(st_next_val));
+
+    // ---- level_book x2: one shared request bus, op_valid steered by side ----
     reg               lb_valid;  reg lb_side;  reg [1:0] lb_op;
     reg  [31:0]       lb_price, lb_qty;   reg [SLOT_W-1:0] lb_slot, lb_prev, lb_next;
     wire b_resp_valid, b_hit, b_new, b_gone, b_miss, b_drop, b_reject, b_degraded;
@@ -36,143 +155,294 @@ The spec leaves the level_book instances as /* ... */. Here they are complete, m
     wire [SLOT_W-1:0] prev_tail = m_side ? a_prev_tail : b_prev_tail;   // valid in S_A_LVL
     assign ready    = map_ready;
     assign degraded = b_degraded | a_degraded;
-(Your level_book already returns prev_tail = NULL on a reject or a new level, so a rejected ADD is never linked.)
 
-Step 2: always @(*), the requests
 
-Every request is a 1-cycle pulse. Defaults come first, then each state turns on only what it needs. Use = everywhere in this block.
+
 always @(*) begin
-    // ---- 2a. defaults: everything off, fields point at the latched message ----
-    msg_pop = 0
-    map_req_valid = 0;  map_req_op = M_LOOKUP;  map_req_ref = m_ref;  map_req_slot = m_slot
-    fl_alloc = 0;  fl_free_valid = 0;  fl_free_slot = m_slot
-    st_rd_en = 0;  st_rd_slot = map_resp_slot
-    st_data_we = 0;  st_data_slot = m_slot;  st_data_side = m_side
-                     st_data_price = m_price;  st_data_qty = m_shares
-    st_prev_we = 0;  st_prev_slot = m_slot;  st_prev_val = NULL
-    st_next_we = 0;  st_next_slot = m_slot;  st_next_val = NULL
-    lb_valid = 0;  lb_side = m_side;  lb_op = L_ADD;  lb_price = m_price;  lb_qty = m_sh
-                   lb_slot = m_slot;  lb_prev = NULL;  lb_next = NULL
+
+    msg_pop = 0;
+    map_req_valid = 0;  
+    map_req_op = M_LOOKUP;  
+    map_req_ref = m_ref;  
+    map_req_slot = m_slot;
+    fl_alloc = 0;  
+    fl_free_valid = 0;  
+    fl_free_slot = m_slot;
+    st_rd_en = 0;  
+    st_rd_slot = map_resp_slot;
+    st_data_we = 0;  
+    st_data_slot = m_slot;  
+    st_data_side = m_side;
+    st_data_price = m_price;  
+    st_data_qty = m_shares;
+    st_prev_we = 0;  
+    st_prev_slot = m_slot;  
+    st_prev_val = NULL;
+    st_next_we = 0;  
+    st_next_slot = m_slot;  
+    st_next_val = NULL;
+    lb_valid = 0;  
+    lb_side = m_side;  
+    lb_op = L_ADD;  
+    lb_price = m_price;  
+    lb_qty = m_shares;
+    lb_slot = m_slot;  
+    lb_prev = NULL;  
+    lb_next = NULL;
+    over = 0;
+    full = 0;
+    partial = 0;
+    do_remove = 0;
 
     case (state)
-    // ---- 2b. common ----
-    S_IDLE:  msg_pop = ready && !msg_empty
 
-    S_LOAD:  // msg_* is valid NOW, m_* is not latched yet -> use msg_* here!
-        case (msg_kind)
-        K_ADD:     if (msg_price != 0 && msg_shares != 0 && fl_alloc_ready)
-                       map INSERT(ref = msg_ref, slot = fl_alloc_slot)    // NO fl_alloc
-        K_EXEC, K_CANCEL, K_DELETE:
-                   if (msg_kind == K_DELETE || msg_shares != 0)
-                       map LOOKUP(ref = msg_ref)
-        K_REPLACE: map LOOKUP(ref = msg_ref)                               // old ref
-        endcase
+        S_IDLE:  
+            msg_pop = ready && !msg_empty;
 
-    // ---- 2c. ADD path ----
-    S_A_W1:  (nothing, the map is working)
-    S_A_MAP: if (!map_resp_hit && !map_resp_full)
-                 fl_alloc = !m_reuse                     // take the slot only now
-                 lb_valid = 1; lb_op = L_ADD             // price/qty/slot = defaults (m_*)
-             if (map_resp_full && m_reuse)
-                 fl_free_valid = 1                       // U whose re-insert failed: return slot
-    S_A_LVL: st_data_we = 1                              // {m_side, m_price, m_shares}
-             st_prev_we = 1;  st_prev_val = prev_tail    // prev @ m_slot = old tail
-             st_next_we = 1;  st_next_val = NULL         // next @ m_slot = end of list
-    S_A_LINK: st_next_we = 1;  st_next_slot = t_lat;  st_next_val = m_slot  // old tail -> me
+        S_LOAD:  
+            case (msg_kind)
+            K_ADD:     
+                if (msg_price != 0 && msg_shares != 0 && fl_alloc_ready) begin
+                    map_req_valid = 1;
+                    map_req_op = M_INSERT;
+                    map_req_ref = msg_ref;
+                    map_req_slot = fl_alloc_slot;
+                end
+            K_EXEC, K_CANCEL, K_DELETE:
+                    if (msg_kind == K_DELETE || msg_shares != 0) begin
+                        map_req_valid = 1;
+                        map_req_op = M_LOOKUP;
+                        map_req_ref = msg_ref;
+                    end
+            K_REPLACE: begin
+                map_req_valid = 1;
+                map_req_op = M_LOOKUP;
+                map_req_ref = msg_ref;
+            end
+            default: ;                           
+            endcase
 
-    // ---- 2d. E / C / X / D path ----
-    S_R_W1:  (nothing)
-    S_R_MAP: if (map_resp_hit)  st_rd_en = 1             // rd_slot = map_resp_slot (default)
-    S_R_NODE:
-        over    = (m_kind != K_DELETE) && (m_shares > st_rd_qty)
-        full    = !over && (m_kind == K_DELETE || m_shares == st_rd_qty)
-        partial = !over && !full
-        if (full)    -> REMOVE_NODE (2f) + fl_free_valid = 1
-        if (partial) st_data_we = 1;  st_data_side = st_rd_side
-                     st_data_price = st_rd_price;  st_data_qty = st_rd_qty - m_shares
-                     lb_valid = 1;  lb_op = L_REDUCE;  lb_side = st_rd_side
-                     lb_price = st_rd_price;  lb_qty = m_shares
+    
+        S_A_W1: ;
+        
+        S_A_MAP: begin
+            if (!map_resp_hit && !map_resp_full) begin
+                fl_alloc = !m_reuse;                     
+                lb_valid = 1; 
+                lb_op = L_ADD;
+            end            
+            if (map_resp_full && m_reuse) begin
+                fl_free_valid = 1;
+            end                      
+        end
+        S_A_LVL: begin
+        st_data_we = 1;                          
+            st_prev_we = 1;  
+            st_prev_val = prev_tail;    
+            st_next_we = 1;  
+            st_next_val = NULL;         
+        end
+        S_A_LINK: begin
+            st_next_we = 1;  
+            st_next_slot = t_lat;  
+            st_next_val = m_slot;
+        end
 
-    // ---- 2e. U path ----
-    S_U_W1:   map LOOKUP(ref = m_new_ref)                // 2nd lookup, map is pipelined
-    S_U_MAP1: if (map_resp_hit)  st_rd_en = 1            // read the OLD node
-    S_U_MAP2: // map_resp = answer for NEW ref, st_rd_* = OLD node
-        if (!map_resp_hit && m_price != 0 && m_shares != 0)
-            -> REMOVE_NODE (2f), but WITHOUT fl_free (the slot is reused)
-    S_U_INS:  map INSERT(ref = m_new_ref, slot = m_slot)
-    S_DONE:   (nothing)
+
+        S_R_W1: ;
+        S_R_MAP: 
+            if (map_resp_hit)  begin 
+                st_rd_en = 1;
+            end
+        S_R_NODE: begin
+            over    = (m_kind != K_DELETE) && (m_shares > st_rd_qty);
+            full    = !over && (m_kind == K_DELETE || m_shares == st_rd_qty);
+            partial = !over && !full;
+            if (full)   begin
+                do_remove = 1;
+                fl_free_valid = 1;
+            end
+            if (partial)begin 
+                st_data_we = 1;  
+                st_data_side = st_rd_side;
+                st_data_price = st_rd_price;  
+                st_data_qty = st_rd_qty - m_shares;
+                lb_valid = 1;  
+                lb_op = L_REDUCE;  
+                lb_side = st_rd_side;
+                lb_price = st_rd_price;  
+                lb_qty = m_shares;
+            end
+        end
+
+        S_U_W1: begin
+            map_req_valid = 1;
+            map_req_op = M_LOOKUP;
+            map_req_ref = m_new_ref;
+        end
+        S_U_MAP1: 
+            if (map_resp_hit)  begin
+                st_rd_en = 1;
+            end           
+        S_U_MAP2: 
+            if (!map_resp_hit && m_price != 0 && m_shares != 0) begin
+            do_remove = 1;              // but WITHOUT fl_free (the slot is reused)
+            end
+        S_U_INS: begin
+            map_req_valid = 1;
+            map_req_op = M_INSERT;
+            map_req_ref = m_new_ref;
+            map_req_slot = m_slot;
+        end
+        S_DONE: ;
+        default: ;
     endcase
+
+// REMOVE_NODE (2f): node n = st_rd_* (valid in S_R_NODE / S_U_MAP2).
+// FIX: was a task called from this block. @(*) is NOT sensitive to signals read only inside a task
+//      body, so when st_rd_prev/st_rd_next changed the block did not re-run and drove the PREVIOUS
+//      read's pointers (sim only: synthesis builds the right logic -> sim/synth mismatch).
+//      Same "unlink logic exists once" property, written inline behind a flag.
+if (do_remove) begin
+    lb_valid = 1;
+    lb_op = L_REMOVE;  
+    lb_side = st_rd_side;  
+    lb_price = st_rd_price;  
+    lb_qty = st_rd_qty;
+    lb_slot = m_slot;  
+    lb_prev = st_rd_prev;  
+    lb_next = st_rd_next;
+    if (st_rd_prev != NULL) begin
+         st_next_we = 1;  
+         st_next_slot = st_rd_prev;  
+         st_next_val = st_rd_next;
+    end
+    if (st_rd_next != NULL)  begin 
+        st_prev_we = 1;  
+        st_prev_slot = st_rd_next;  
+        st_prev_val = st_rd_prev;
+    end
+    map_req_valid = 1;  
+    map_req_op = M_DELETE;  
+    map_req_ref = m_ref;
 end
-2f. REMOVE_NODE (written once in your head, used in two states; n = st_rd_*):
-lb_valid = 1;  lb_op = L_REMOVE;  lb_side = n.side;  lb_price = n.price;  lb_qty = n.qty
-lb_slot = m_slot;  lb_prev = n.prev;  lb_next = n.next
-if (n.prev != NULL)  st_next_we = 1;  st_next_slot = n.prev;  st_next_val = n.next   // prev -> next
-if (n.next != NULL)  st_prev_we = 1;  st_prev_slot = n.next;  st_prev_val = n.prev   //
-map_req_valid = 1;  map_req_op = M_DELETE;  map_req_ref = m_ref      // answer ignored
-over, full and partial need to be declared as reg at the top.
+    end
 
-Step 3: always @(posedge clk), state and latches
 
-Use <= everywhere.
+
 always @(posedge clk) begin
     if (rst) begin
-        state <= S_IDLE;  done_valid <= 0;  m_reuse <= 0;  max_cycles <= 0
-        cnt_ok … cnt_no_slot <= 0          // all 9
+        state <= S_IDLE;  
+        done_valid <= 0;  
+        m_reuse <= 0;  
+        max_cycles <= 0;
+        cnt_ok <= 0;
+        cnt_unknown <= 0;
+        cnt_dup <= 0;
+        cnt_bad_add <= 0;
+        cnt_bad_qty <= 0;
+        cnt_overfill <= 0;
+        cnt_overcancel <= 0;
+        cnt_map_full <= 0;
+        cnt_no_slot <= 0;
     end else begin
-        done_valid <= 0                                   // 1-cycle pulse
-        if (state != S_IDLE)  m_cycles <= m_cycles + 1    // overwritten below where needed
+        done_valid <= 0;                                   
+        if (state != S_IDLE) begin
+             m_cycles <= m_cycles + 1;
+        end    
 
         case (state)
-        S_IDLE:  if (msg_pop)  m_cycles <= 0;  state <= S_LOAD
+            S_IDLE:  
+                if (msg_pop)  begin
+                    m_cycles <= 0;  
+                    state <= S_LOAD;
+                end
 
-        S_LOAD:  m_kind <= msg_kind;  m_ref <= msg_ref;  m_new_ref <= msg_new_ref
-                 m_side <= msg_side;  m_shares <= msg_shares;  m_price <= msg_price
-                 m_ts_in <= msg_ts_in;  m_reuse <= 0
-                 case (msg_kind)
-                 K_ADD:  if (msg_price == 0 || msg_shares == 0)  m_result <= R_BAD_ADD;
-                         else if (!fl_alloc_ready)               m_result <= R_NO_SLOT; state <= S_DONE
-                         else  m_slot <= fl_alloc_slot;  state <= S_A_W1
-                 K_EXEC, K_CANCEL, K_DELETE:
-                         if (msg_kind != K_DELETE && msg_shares == 0)  m_result <= R_BAD
-                         else  state <= S_R_W1
-                 K_REPLACE: state <= S_U_W1
-                 default:   state <= S_DONE                  // see question 6
-                 endcase
+            S_LOAD: begin
+                m_kind <= msg_kind;
+                m_ref <= msg_ref;  
+                m_new_ref <= msg_new_ref;
+                m_side <= msg_side;  
+                m_shares <= msg_shares;  
+                m_price <= msg_price;
+                m_ts_in <= msg_ts_in;  
+                m_reuse <= 0;
+                case (msg_kind)
+                    K_ADD:  
+                        if (msg_price == 0 || msg_shares == 0) begin
+                            m_result <= R_BAD_ADD;
+                            state <= S_DONE;
+                        end
+                        else if (!fl_alloc_ready)   begin       
+                            m_result <= R_NO_SLOT; 
+                            state <= S_DONE;
+                        end
+                        else begin 
+                            m_slot <= fl_alloc_slot;  
+                            state <= S_A_W1;
+                        end
+                    K_EXEC, K_CANCEL, K_DELETE:
+                            if (msg_kind != K_DELETE && msg_shares == 0) begin
+                                 m_result <= R_BAD_QTY;
+                                 state <= S_DONE;
+                            end
+                            else  begin
+                                state <= S_R_W1;
+                            end
+                    K_REPLACE: state <= S_U_W1;
+                    default:
+                        state <= S_DONE;
+                endcase
+            end
 
-        // ---- ADD ----
-        S_A_W1:  state <= S_A_MAP
-        S_A_MAP: if (map_resp_hit)        m_result <= R_DUP;      state <= S_DONE
-                 else if (map_resp_full)  m_result <= R_MAP_FULL; state <= S_DONE
-                 else                     state <= S_A_LVL
-        S_A_LVL: t_lat <= prev_tail
-                 if (prev_tail != NULL)   state <= S_A_LINK
-                 else                     m_result <= R_OK; state <= S_DONE
-        S_A_LINK: m_result <= R_OK;  state <= S_DONE
 
-        // ---- E/C/X/D ----
-        S_R_W1:  state <= S_R_MAP
-        S_R_MAP: if (!map_resp_hit)  m_result <= R_UNKNOWN; state <= S_DONE
-                 else                m_slot <= map_resp_slot; state <= S_R_NODE
-        S_R_NODE: m_result <= over ? ((m_kind == K_EXEC) ? R_OVERFILL : R_OVERCANCEL) :
-                  state <= S_DONE
+            S_A_W1:  state <= S_A_MAP;
+            S_A_MAP: if (map_resp_hit)       begin m_result <= R_DUP;      state <= S_DONE;  end
+                    else if (map_resp_full)  begin m_result <= R_MAP_FULL; state <= S_DONE;  end
+                    else                     state <= S_A_LVL;
+            S_A_LVL: begin t_lat <= prev_tail;
+                    if (prev_tail != NULL)   state <= S_A_LINK;
+                    else                     begin m_result <= R_OK; state <= S_DONE; end
+                    end
+            S_A_LINK: begin m_result <= R_OK;  state <= S_DONE; end
 
-        // ---- U ----
-        S_U_W1:   state <= S_U_MAP1
-        S_U_MAP1: if (!map_resp_hit)  m_result <= R_UNKNOWN; state <= S_DONE
-                  else                m_slot <= map_resp_slot; state <= S_U_MAP2
-        S_U_MAP2: if (map_resp_hit)                      m_result <= R_DUP;     state <= S_DONE
-                  else if (m_price == 0 || m_shares == 0) m_result <= R_BAD_ADD; state <
-                  else  m_side <= st_rd_side;  m_ref <= m_new_ref;  m_reuse <= 1
-                        state <= S_U_INS
-        S_U_INS:  state <= S_A_W1                         // then the ADD path
+            S_R_W1:  state <= S_R_MAP;
+            S_R_MAP: if (!map_resp_hit) begin m_result <= R_UNKNOWN; state <= S_DONE; end
+                    else               begin m_slot <= map_resp_slot; state <= S_R_NODE; end
+            S_R_NODE: begin m_result <= over ? ((m_kind == K_EXEC) ? R_OVERFILL : R_OVERCANCEL) : R_OK;
+                    state <= S_DONE;
+                    end
 
-        // ---- finish ----
-        S_DONE:  done_valid <= 1;  done_kind <= m_kind;  done_result <= m_result
-                 done_ts_in <= m_ts_in;  done_ts_out <= ts_now;  done_cycles <= m_cycles
-                 if (m_cycles > max_cycles)  max_cycles <= m_cycles
-                 case (m_result)  R_OK: inc(cnt_ok)  R_UNKNOWN: inc(cnt_unknown)  … one per code
-                 state <= S_IDLE
+            S_U_W1:   state <= S_U_MAP1;
+            S_U_MAP1: if (!map_resp_hit) begin m_result <= R_UNKNOWN; state <= S_DONE; end
+                    else               begin m_slot <= map_resp_slot; state <= S_U_MAP2; end
+            S_U_MAP2: if (map_resp_hit)                     begin m_result <= R_DUP;     state <= S_DONE; end
+                    else if (m_price == 0 || m_shares == 0) begin m_result <= R_BAD_ADD; state <= S_DONE; end
+                    else begin m_side <= st_rd_side;  m_ref <= m_new_ref;  m_reuse <= 1;
+                            state <= S_U_INS;
+                    end
+            S_U_INS:  state <= S_A_W1;                        // then the ADD path
+
+            S_DONE:  begin done_valid <= 1;  done_kind <= m_kind;  done_result <= m_result;
+                    done_ts_in <= m_ts_in;  done_ts_out <= ts_now;  done_cycles <= m_cycles;
+                    if (m_cycles > max_cycles)  max_cycles <= m_cycles;
+                    // inc(c) = saturating: only add 1 if c != CNT_MAX
+                    case (m_result)
+                        R_OK:         if (cnt_ok         != CNT_MAX) cnt_ok         <= cnt_ok + 1;
+                        R_UNKNOWN:    if (cnt_unknown    != CNT_MAX) cnt_unknown    <= cnt_unknown + 1;
+                        R_DUP:        if (cnt_dup        != CNT_MAX) cnt_dup        <= cnt_dup + 1;
+                        R_BAD_ADD:    if (cnt_bad_add    != CNT_MAX) cnt_bad_add    <= cnt_bad_add + 1;
+                        R_BAD_QTY:    if (cnt_bad_qty    != CNT_MAX) cnt_bad_qty    <= cnt_bad_qty + 1;
+                        R_OVERFILL:   if (cnt_overfill   != CNT_MAX) cnt_overfill   <= cnt_overfill + 1;
+                        R_OVERCANCEL: if (cnt_overcancel != CNT_MAX) cnt_overcancel <= cnt_overcancel + 1;
+                        R_MAP_FULL:   if (cnt_map_full   != CNT_MAX) cnt_map_full   <= cnt_map_full + 1;
+                        R_NO_SLOT:    if (cnt_no_slot    != CNT_MAX) cnt_no_slot    <= cnt_no_slot + 1;
+                        default: ;
+                    endcase
+                    state <= S_IDLE;
+                    end
+            default: state <= S_IDLE;
         endcase
     end
 end
-inc(c) = if (c != CNT_MAX) c <= c + 1, like in order_map.
+endmodule
