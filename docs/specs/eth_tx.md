@@ -36,8 +36,8 @@ register), 0 during PRE and SFD (8 cycles), 1 in DATA, 0 in PAD/FCS/IFG. No FIFO
 IDLE:  if in_valid && in_sop: remember the first byte (hold register), crc <= init (FFFFFFFF), count <= 0, state <= PRE
 PRE:   tx_en <= 1, tx_data <= 55, 7 cycles.  SFD: tx_data <= D5
 DATA:  tx_data <= current byte; crc <= crc32_byte(crc, byte); count++
-       ! the preamble costs 8 cycles during which the source bytes keep coming: they need ONE small FIFO or
-         the source must wait (decide: in_ready low until DATA starts, the source holds the first byte).
+       (the preamble's 8 cycles are covered by the hold register + in_ready low during PRE/SFD, see above;
+        the first DATA cycle sends the held byte, then in_ready = 1 takes one new byte per cycle)
        on eop: count < MIN_FRAME ? state <= PAD : state <= FCS
 PAD:   tx_data <= 00 (also into the crc) until count == MIN_FRAME, then FCS
 FCS:   bytes of ~crc, least significant byte first, 4 cycles  (build_eth in python/net/frames.py does the same)

@@ -45,3 +45,9 @@ BRAM linked list; pre-trade risk gate; one portable core behind a thin per-board
   measured), replay_bram + top_v2, eth_mac + eth_udp_rx, rgmii_rx_phy + top_m3, risk_gate, udp_tx, event_formatter.
   Not written: eth_mac_tx, rgmii_tx_phy (specs: `docs/specs/eth_tx.md`), top_v1, board .lpf/build.sh, python/send_data.py.
   Nothing has run on the board yet; the yosys LUT-mapping crash is still open.
+- 2026-11-18: owner's eth_mac_tx / rgmii_tx_phy / rx_to_core drafts were still pseudocode; Claude translated and
+  fixed them on request (FIX comments in each file) and wrote top_v1 (wiring, decisions in its header and
+  `docs/specs/top_v1.md`). New benches, all mutation-tested and passing: eth_mac_tx, rgmii_tx_phy, rx_to_core,
+  top_v1 (422 msgs end to end, records == oracle per message, core latency 24..47 cycles in sim).
+  `python/send_data.py` written (+ tests/test_send_data.py; full Python suite 225 pass). Still open: board .lpf +
+  build.sh for top_m3/top_v1, the yosys LUT-mapping crash; nothing has run on the board yet.

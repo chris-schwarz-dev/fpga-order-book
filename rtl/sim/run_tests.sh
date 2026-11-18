@@ -54,6 +54,10 @@ declare -A DIRS=(
   [risk_gate]=risk
   [udp_tx]=eth
   [event_formatter]=top
+  [eth_mac_tx]=eth
+  [rgmii_tx_phy]=eth
+  [rx_to_core]=eth
+  [top_v1]=top
 )
 declare -A FILES=(
   [sync_fifo]="$SRC/prim/sync_fifo.v"
@@ -80,6 +84,10 @@ declare -A FILES=(
   [risk_gate]="$SRC/risk/risk_gate.v"
   [udp_tx]="$SRC/eth/udp_tx.v"
   [event_formatter]="$SRC/top/event_formatter.v"
+  [eth_mac_tx]="$SRC/eth/eth_mac_tx.v $SRC/eth/eth_mac.v $SRC/eth/crc32_byte.v"     # loopback into eth_mac (RX)
+  [rgmii_tx_phy]="$SRC/eth/rgmii_tx_phy.v $SRC/eth/rgmii_rx_phy.v"                  # loopback into rgmii_rx_phy
+  [rx_to_core]="$SRC/eth/rx_to_core.v $SRC/prim/async_fifo.v"
+  [top_v1]="$SRC/top/top_v1.v $SRC/eth/rgmii_rx_phy.v $SRC/eth/eth_mac.v $SRC/eth/crc32_byte.v $SRC/eth/eth_udp_rx.v $SRC/itch/moldudp64_rx.v $SRC/eth/rx_to_core.v $SRC/prim/async_fifo.v $SRC/prim/ts_counter.v $SRC/top/latency_readout.v $SRC/top/event_formatter.v $SRC/eth/udp_tx.v $SRC/eth/eth_mac_tx.v $SRC/eth/rgmii_tx_phy.v $SRC/top/stats_uart.v $SRC/prim/uart_tx.v $SRC/prim/reset_sync.v $SRC/prim/bit_sync.v $SRC/top/core_top.v $SRC/itch/itch_parser.v $SRC/book/book_engine.v $SRC/book/order_map.v $SRC/book/free_list.v $SRC/book/order_store.v $SRC/book/level_book.v $SRC/prim/bram_sdp.v $SRC/prim/sync_fifo.v"
   [top_m3]="$SRC/top/top_m3.v $SRC/eth/rgmii_rx_phy.v $SRC/eth/eth_mac.v $SRC/eth/crc32_byte.v $SRC/eth/eth_udp_rx.v $SRC/top/stats_uart.v $SRC/prim/uart_tx.v $SRC/prim/reset_sync.v"
   [top_v2]="$SRC/top/top_v2.v $SRC/top/replay_bram.v $SRC/prim/ts_counter.v $SRC/top/latency_readout.v $SRC/top/stats_uart.v $SRC/prim/uart_tx.v $SRC/prim/reset_sync.v $SRC/prim/bit_sync.v $SRC/top/core_top.v $SRC/itch/itch_parser.v $SRC/book/book_engine.v $SRC/book/order_map.v $SRC/book/free_list.v $SRC/book/order_store.v $SRC/book/level_book.v $SRC/prim/bram_sdp.v $SRC/prim/sync_fifo.v"
 )
@@ -111,6 +119,9 @@ declare -A PARAMS=(
   [top_m3]="STEP=3"
   [risk_gate]="CNT_W=16 CNT_W=3"
   [udp_tx]="PAY_LEN=32 PAY_LEN=5"
+  [eth_mac_tx]="IFG=12 IFG=2"
+  # reader faster (no loss) | reader much slower (heavy overflow) | 0.3 % slower, no gaps (slow drift overflow)
+  [rx_to_core]="RD_HALF=3700 RD_HALF=5300 RD_HALF=4013,GAP_PCT=0"
 )
 # run once before the bench, from the repo root
 declare -A PRE=(
@@ -122,6 +133,7 @@ declare -A PRE=(
   [risk_gate]="cd python && python -m tools.risk_vectors"
   [udp_tx]="cd python && python -m tools.tx_vectors"
   [event_formatter]="cd python && python -m tools.tx_vectors"
+  [top_v1]="cd python && python -m tools.v1_vectors"
   [core]="cd python && python -m tools.hexgen"
   [top_v2]="cd python && python -m tools.hexgen --n 400 --out ../build/sim/m5"
 )
@@ -129,7 +141,7 @@ declare -A PRE=(
 declare -A POST=(
   [core]="cd python && python -m tools.diff_dump ../build/sim/rtl_dump.txt ../build/sim/oracle_dump.txt"
 )
-ORDER="sync_fifo bit_sync reset_sync bram_sdp async_fifo byte_frame_parser sorted_insert uart_tx uart_rx crc32_byte eth_mac eth_udp_rx rgmii_rx_phy free_list order_store order_map level_book itch_parser moldudp64_rx book_engine core top_v2 top_m3 risk_gate udp_tx event_formatter"
+ORDER="sync_fifo bit_sync reset_sync bram_sdp async_fifo byte_frame_parser sorted_insert uart_tx uart_rx crc32_byte eth_mac eth_udp_rx rgmii_rx_phy free_list order_store order_map level_book itch_parser moldudp64_rx book_engine core top_v2 top_m3 risk_gate udp_tx event_formatter eth_mac_tx rgmii_tx_phy rx_to_core top_v1"
 
 [ $# -gt 0 ] && ORDER="$*"
 fails=0
