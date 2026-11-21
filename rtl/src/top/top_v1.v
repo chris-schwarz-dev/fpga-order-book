@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// top_v1 -- M7 "V1 end to end" (spec: docs/specs/top_v1.md). Wiring + clock/reset plumbing only.
+// top_v1 -- M7 "V1 end to end". Wiring + clock/reset plumbing only.
 //
 //   port A (rx_clk, from the PHY): rgmii_rx_phy -> eth_mac -> eth_udp_rx -> moldudp64_rx
 //   rx_to_core (async FIFO rx_clk -> core_clk)
@@ -7,7 +7,7 @@
 //   events: one record per done_valid -> event_formatter -> udp_tx -> eth_mac_tx -> rgmii_tx_phy (port B)
 //   debug: stats_uart; the rx-domain counters cross over by a req/ack snapshot (never as a raw bus)
 //
-// Decisions taken here (spec section 0, proposals; change them in docs/roadmap.md if you disagree):
+// Design decisions:
 //   0.1 port A = eth 0 (RX only), port B = eth 1 (TX only)
 //   0.2 TX runs on core_clk (no core -> TX async FIFO)
 //   0.3 ts_in = when the first byte leaves the RX FIFO (core time base); the RX path is measured separately
@@ -26,7 +26,7 @@ module top_v1 #(
     parameter SLOT_W = 10, parameter N = 16, parameter B_W = 9, parameter WAYS = 4,
     parameter SIM = 0,
     parameter CORE_HZ = 125_000_000,
-    parameter DELAY_TAPS = 80,                  // rgmii_rx_phy: the value that worked in M3
+    parameter DELAY_TAPS = 80,                  // rgmii_rx_phy: 80 x 25 ps = 2 ns RX clock delay; not yet confirmed on the board
     parameter TXC_SHIFT = 0,                    // rgmii_tx_phy: 1 only if the PHY does not delay TXC
     parameter RXQ_DEPTH = 2048,
     parameter BAUD = 115_200,
@@ -50,7 +50,8 @@ module top_v1 #(
     output wire       b_tx_ctl,
     output wire [3:0] b_txd,
     output wire       uart_tx,
-    output wire       probe
+    output wire       probe,                     // scope: first byte of message PROBE_IDX in the core .. its done_valid
+    output wire [2:0] dbg                        // scope: {TX frame active (port B), done toggle, RX frame active (port A)}
 );
     localparam TS_W = 32, CNT_W = 32, NB = 16, NV = 27, NRX = 8, REC_LEN = 32;
     localparam E_W = 4 * SLOT_W + 66;
@@ -273,4 +274,15 @@ module top_v1 #(
 
     stats_uart #(.NV(NV), .CLK_HZ(CORE_HZ), .BAUD(BAUD), .PERIOD(STATS_PERIOD)) u_stats (
         .clk(core_clk), .rst(rst), .values(values), .tx(uart_tx));
+
+    // ================= more scope outputs (docs/scope_plan.md) =================
+    //   dbg[0] = rx_dv after the RGMII input stage (port A frame active, rx_clk domain)
+    //   dbg[1] = toggles at every done_valid (the engine finished a message)
+    //   dbg[2] = tx_en of the TX MAC (port B frame active)
+    reg done_tog;
+    always @(posedge core_clk) begin
+        if (rst) done_tog <= 0;
+        else if (done_valid) done_tog <= ~done_tog;
+    end
+    assign dbg = {t_en, done_tog, g_dv};
 endmodule

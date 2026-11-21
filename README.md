@@ -1,12 +1,15 @@
 # FPGA Order Book
 
-A bounded-depth limit order book in Verilog on a Colorlight 5A-75B (Lattice ECP5-25F), built as a
-learning project: hardware matching engine with price-time priority, ITCH 5.0 parsing, hardware
-timestamps for per-stage latency.
+A bounded-depth limit order book in Verilog for a Colorlight 5A-75B (Lattice ECP5-25F), built as a
+learning project: a hardware **book builder** that applies an ITCH 5.0 feed (add, execute, cancel,
+delete, replace) to a top-N price-level book with time priority inside each level, cut-through ITCH
+parsing, and hardware timestamps for per-stage latency. It does not match orders: an ITCH feed describes
+a book the exchange has already matched (`docs/architecture.md` §0, question 1). A matching unit on top of
+the same data structures is future work.
 
-- **V1:** orders arrive over real Ethernet (RGMII), are parsed cut-through, matched, and acks/fills
-  go out the second port.
-- **V2:** same matching engine fed from on-chip BRAM — isolates engine latency from PHY/network latency.
+- **V1:** ITCH over real Ethernet (RGMII, MoldUDP64), parsed cut-through, applied to the book; book
+  events go out the second port as UDP records.
+- **V2:** the same core fed from on-chip BRAM — isolates engine latency from PHY/network latency.
 - **Scope:** top N price levels × M resident orders per level, 1–few symbols, BRAM only (no SDRAM).
 - **Validation:** hardware book state is diffed against a Python reference book fed the same ITCH input.
 
@@ -15,11 +18,24 @@ Open toolchain: Icarus Verilog, GTKWave, yosys, nextpnr-ecp5, prjtrellis, openFP
 
 ## Authorship (human vs. LLM)
 
-I wrote the core RTL modules and some of the Python modules (e.g. the ITCH codec
-`python/itch/codec.py`) by hand, using Claude Code to find bugs and suggest improvements. The goal is
-experience with FPGA development and an understanding of order-book dynamics and HFT infrastructure. Later
-versions use Claude to iterate quickly: since 2026-11-16 I write the RTL and Claude writes the testbenches
-and test-vector generators.
+The goal is experience with FPGA development and an understanding of order-book dynamics and HFT
+infrastructure. Who wrote what:
+
+- **By me:** the first versions of the core book modules (`order_map`, `order_store`, `free_list`,
+  `level_book`, `book_engine`, `itch_parser`), the basic building blocks in `rtl/src/prim/`, and the ITCH
+  codec `python/itch/codec.py`. Claude Code found bugs in them and suggested improvements.
+- **By Claude Code, from my drafts and outlines:** the Ethernet and UDP modules (`eth_udp_rx`,
+  `moldudp64_rx`, `eth_mac_tx`, `rgmii_tx_phy`, `rx_to_core`, `udp_tx`), `core_top`, the V1 and V2 top
+  levels and their helpers (`event_formatter`, `latency_readout`, `replay_bram`, `stats_uart`).
+- **By Claude Code:** the testbenches and test-vector generators written since 2026-11-16 (each one is
+  checked against a deliberately broken copy of the module, a mutation test), the build and bring-up
+  scripts, the board pin file, the documentation, and the fix for the rejected-order bug in `book_engine`
+  (2026-11-21, `tracked` bit; the git history shows the exact change).
+- Design-level decisions (ITCH 5.0 as the feed, cut-through parsing, price-time priority, top-N levels in
+  registers, one portable core behind a thin PHY adapter) are mine; `docs/roadmap.md` records them.
+
+An earlier version of this repository also contained per-module specifications with pseudocode written by
+Claude Code. They were removed on 2026-11-21; the RTL and its testbenches are the reference now.
 
 ## Architecture
 
@@ -59,15 +75,22 @@ flowchart LR
     ENG <--> ASK["level_book<br/>asks (ascending)"]
 ```
 
-**V1** puts the Ethernet path in front of the same core: `rgmii_rx_phy` → `eth_mac` (preamble, CRC-32)
-→ `eth_udp_rx` → `moldudp64_rx` → `async_fifo` into the core clock, with `risk_gate`, `event_formatter`
-and `udp_tx` on the way out. These modules are written and pass their own testbenches (the receive half
-up to `eth_udp_rx` also as the `top_m3.v` spike). Still missing: the transmit MAC and PHY
-(`eth_mac_tx`, `rgmii_tx_phy`) and the V1 top level. So far everything has run in simulation only, not
-yet on the board. Packet layering, the ITCH message set, clock-domain crossing and where the latency
+**V1** (`rtl/src/top/top_v1.v`) puts the Ethernet path in front of the same core: `rgmii_rx_phy` →
+`eth_mac` (preamble, CRC-32) → `eth_udp_rx` → `moldudp64_rx` → `rx_to_core` (async FIFO into the core
+clock), and `event_formatter` → `udp_tx` → `eth_mac_tx` → `rgmii_tx_phy` on the way out. `risk_gate`
+(a pre-trade size/price-collar check, milestone M6) is written and tested on its own but not wired into
+any top level: a book builder sends no orders for it to check. Packet layering, the ITCH message set, clock-domain crossing and where the latency
 timestamps are taken are drawn in [`docs/diagrams/`](docs/diagrams/README.md).
 
-Verification: `python/book/` is a reference order book (the oracle). The `core` testbench replays
+## Status
+
+Everything has run in simulation only, not yet on the board. The M3 bring-up bitstreams build
+(`rtl/build/build.sh top_m3 "STEP=1"`). `top_v2` does not fit the ECP5-25F at N = 16 and misses
+125 MHz at N = 8; see [`docs/known_issues.md`](docs/known_issues.md).
+
+## Verification
+
+`python/book/` is a reference order book (the oracle). The `core` testbench replays
 generated ITCH messages through the RTL, dumps the book state and diffs it against the oracle fed the
 same messages (`rtl/sim/run_tests.sh`).
 
@@ -77,11 +100,50 @@ Needs [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) (Icarus Ve
 From Git Bash, set `OSS_CAD` if the suite isn't in the script's default location:
 
 ```bash
-rtl/sim/run_tests.sh              # every testbench and parameter set (55 runs)
+rtl/sim/run_tests.sh              # every testbench and parameter set (56 runs)
 rtl/sim/run_tests.sh book_engine  # one bench
 ```
 
 Each run prints `pass` or `FAIL`. The exit code is the number of failing runs.
+
+## Measured
+
+Simulation, `book_engine` bench (SLOT_W=10, N=16), cycles from popping a message to `done_valid`
+(`done_cycles`) and the full period including the idle state; budget 21 cycles per message (the shortest
+ITCH message at line rate, `docs/architecture.md` §3):
+
+| kind | result | done_cycles | period |
+|---|---|---|---|
+| ADD | OK | 4-5 | 7 |
+| EXEC / CANCEL / DELETE | OK | 4 | 6 |
+| REPLACE | OK | 8-9 | 11 |
+| any | rejected early (bad field) | 1 | 3 |
+
+These are cycles. They are not ns until the core closes timing at a known clock (`docs/known_issues.md`
+§2: 24.9 MHz post-route at N = 8 today, against a 125 MHz target).
+
+## Known limitations
+
+- **Top-N levels only.** An order whose price ranks below all N levels of a full side is rejected by
+  `level_book`: the engine still stores and maps it, so executes and cancels find it, but no level counts
+  it (`tracked` bit per slot; a later cancel does not touch another order's level). A level that falls off
+  the end of a full side when a better price arrives is dropped. Both set the sticky `degraded` flag: from
+  then on a level that comes back into the top N can miss the quantity of orders that were ignored, and the
+  orders of a dropped level can still be reduced against a new level at the same price. The book is exact
+  as long as `degraded` is 0. Full depth would need a second tier in BRAM.
+- **MoldUDP64 gaps: count and continue.** No retransmission request. A packet that partly overlaps what
+  was already received is dropped whole and counted as a duplicate, so its new messages are lost; the loss
+  is counted (`cnt_gap`, `cnt_lost`) only when the next packet arrives.
+- **Frame check after apply.** Messages are parsed cut-through and the Ethernet CRC verdict comes with
+  the last byte of the frame, so in a frame that fails the CRC only the last ITCH message is rejected
+  (`cnt_err`); the messages before it in the same frame have already been applied, and nothing rolls them
+  back.
+- **Replace is not atomic on a full map bucket.** The old order is removed before the new reference is
+  inserted; if the new bucket is full, the old order is gone and the new one is not added
+  (`R_MAP_FULL`).
+- **No double-free check in `free_list`.** The engine never frees a slot twice (checked after every
+  message by the random bench), but `free_list` itself would hand the slot out twice; detecting it needs a
+  `2^SLOT_W`-bit allocated map.
 
 ## Layout
 

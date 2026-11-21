@@ -1,4 +1,4 @@
-// top_v1_tb -- end-to-end bench for rtl/src/top/top_v1.v (spec: docs/specs/top_v1.md section 5)
+// top_v1_tb -- end-to-end bench for rtl/src/top/top_v1.v
 // Run: rtl/sim/run_tests.sh top_v1   (PRE: python -m tools.v1_vectors -> build/sim/top_v1_*.hex)
 //
 // Port A: RGMII words from top_v1_in.hex (send_data.py framing, one ITCH message per frame), driven as DDR

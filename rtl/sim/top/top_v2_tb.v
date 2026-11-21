@@ -1,4 +1,4 @@
-// top_v2_tb -- end-to-end testbench for rtl/src/top/top_v2.v (spec: docs/specs/top_v2.md section 6)
+// top_v2_tb -- end-to-end testbench for rtl/src/top/top_v2.v
 // Run: rtl/sim/run_tests.sh top_v2   (PRE: python -m tools.hexgen --n 400 --out ../build/sim/m5)
 //
 // The whole M5 top runs with SIM = 1 (core_clk = the TB clock instead of the PLL): button sync, autostart,

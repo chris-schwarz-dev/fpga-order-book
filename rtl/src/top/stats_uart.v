@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// stats_uart -- prints NV 32-bit values as text every PERIOD cycles (spec: docs/specs/m3_hello_wire.md section 2)
+// stats_uart -- prints NV 32-bit values as text every PERIOD cycles
 //   one line per value "NN=xxxxxxxx\r\n" (NN = index, 2 hex digits; value 8 hex digits), then "\r\n"
 //   All values are snapshotted in ONE cycle, so a block shows one instant. Uses prim/uart_tx.
 module stats_uart #(
@@ -20,7 +20,7 @@ module stats_uart #(
     reg busy_line;                           // printing a block
     reg start, wait_busy;
     reg [7:0] ch;
-    reg [7:0] tx_byte;                       // FIX (vs spec): the byte handed to uart_tx, latched with start
+    reg [7:0] tx_byte;                       // the byte handed to uart_tx, latched with start
     reg [31:0] v;
     wire tx_busy;
     localparam [7:0] CR = 8'h0d, LF = 8'h0a;
@@ -43,10 +43,10 @@ module stats_uart #(
 
     // Handshake with uart_tx (checked in prim/uart_tx.v): tx_busy = (state != IDLE), and the state leaves
     // IDLE on the edge that samples tx_start -> tx_busy rises ONE cycle after start. wait_busy bridges it.
-    // FIX (vs spec): the spec advanced ci in the same edge as start <= 1, so when uart_tx sampled tx_data
-    //      one cycle later, the combinational ch already showed the NEXT character. tx_byte <= ch latches
-    //      the right one. Also: wait_busy is cleared on its own (top level), not only inside the block,
-    //      otherwise the flag left over from the last LF would deadlock the next block.
+    // ci advances in the same edge as start <= 1, so when uart_tx samples tx_data one cycle later the
+    //      combinational ch already shows the NEXT character; tx_byte <= ch latches the right one.
+    //      wait_busy is cleared on its own (top level), not only inside the block, otherwise the flag
+    //      left over from the last LF would deadlock the next block.
     always @(posedge clk) begin
         start <= 0;
         if (rst) begin

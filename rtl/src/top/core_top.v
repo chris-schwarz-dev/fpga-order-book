@@ -1,8 +1,6 @@
 `timescale 1ns/1ps
-// core_top: itch_parser -> symbol filter -> msg_fifo -> book_engine (spec: docs/specs/core_top.md)
-// FIX: whole file translated from the condensed pseudocode. Verilog needs an ANSI port list with
-//      direction + width per port, "parameter" on each parameter, every submodule port named, and
-//      every internal net declared (an undeclared name becomes an implicit 1-bit wire = silent bug).
+// core_top: itch_parser -> symbol filter -> msg_fifo -> book_engine
+// Every internal net is declared explicitly (an undeclared name becomes an implicit 1-bit wire = silent bug).
 module core_top #(
     parameter SLOT_W = 10,
     parameter N = 16,
@@ -65,7 +63,7 @@ module core_top #(
     localparam MSG_W = 3 + 64 + 64 + 1 + 32 + 32 + TS_W;      // kind ref new_ref side shares price ts_in
     localparam [CNT_W-1:0] CNT_MAX = {CNT_W{1'b1}};
 
-    // FIX: declare the nets between the blocks
+    // declare the nets between the blocks
     wire             p_valid;
     wire [2:0]       p_kind;
     wire [7:0]       p_type;
@@ -95,12 +93,12 @@ module core_top #(
     wire q_wr = p_valid && pass;            // parser already dropped the record if q_full (cnt_ovf)
 
     sync_fifo #(.DATA_W(MSG_W), .DEPTH(MSGQ_DEPTH)) u_msgq (
-        .clk(clk), .rst(rst),               // FIX: clk/rst were not connected
+        .clk(clk), .rst(rst),               // clk/rst were not connected
         .wr_en(q_wr), .wr_data({p_kind, p_ref, p_new_ref, p_side, p_shares, p_price, p_ts_in}),
         .rd_en(q_pop), .full(q_full), .rd_data(q_rd_data), .rd_valid(q_rd_valid),
         .empty(q_empty), .count(q_count));
 
-    // FIX: slices of q_rd_data. Unpacked with the SAME concatenation as the pack above, so the field
+    // slices of q_rd_data. Unpacked with the SAME concatenation as the pack above, so the field
     //      order is written once and the offsets cannot drift (no hand-counted [MSG_W-133 -: 32]).
     wire [2:0]      f_kind;
     wire [63:0]     f_ref, f_new_ref;
@@ -125,7 +123,7 @@ module core_top #(
         .cnt_bad_qty(cnt_bad_qty), .cnt_overfill(cnt_overfill), .cnt_overcancel(cnt_overcancel),
         .cnt_map_full(cnt_map_full), .cnt_no_slot(cnt_no_slot), .max_cycles(max_cycles));
 
-    // FIX: "if rst:" / "else:" / "inc()" are pseudocode -> if/else with begin/end, saturating increment
+    // saturating counters
     always @(posedge clk) begin
         if (rst) begin
             cnt_filtered <= 0;

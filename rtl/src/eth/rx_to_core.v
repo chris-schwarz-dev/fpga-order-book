@@ -1,6 +1,5 @@
 `timescale 1ns/1ps
 // rx_to_core -- byte_stream from moldudp64_rx (rx_clk) -> byte_stream into core_top (core_clk)
-// (spec: docs/specs/top_v1.md section 2).
 //
 // One async_fifo, word = {err, eop, sop, data}. Ethernet cannot be back-pressured, so a byte that meets a
 // full FIFO is lost: counted in cnt_ovf (rx domain), and the message it belonged to is "poisoned":
@@ -9,9 +8,7 @@
 // parser ignores bytes outside a message. Either way the parser is back in sync at the next sop.
 // Read side: rd_en whenever not empty; core_top takes 1 byte per cycle (no ready), so out_valid = rd_valid.
 //
-// FIX (vs your version): name rx_to_corve, "begin module", wire typo and pseudocode ports; the FIFO was
-//   not instantiated; the overflow logic was prose. DEPTH default raised to 2048 (spec: size it from the
-//   burst test; 8 entries overflow on the first back-to-back frames).
+// DEPTH default 2048: sized from the burst test; 8 entries overflow on the first back-to-back frames.
 module rx_to_core #(
     parameter DEPTH = 2048,            // power of 2
     parameter CNT_W = 32

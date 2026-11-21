@@ -1,0 +1,57 @@
+# Colorlight 5A-75B v8.2 (LFE5U-25F-7BG256I) -- pin constraints for top_m3, top_v2, top_v1.
+# Source: litex-boards platforms/colorlight_5a_75b.py, `_io_v8_0` / `_connectors_v8_0` (LiteX uses the
+# v8.0 tables unchanged for revision 8.2), fetched 2026-11-14 and 2026-11-19. Nothing here has been
+# checked on the owner's board yet; see docs/hardware/colorlight-5a-75b.md.
+#
+# The three tops name the same pins differently (top_m3: eth_*, led_tx; top_v1: a_*, b_*, uart_tx), so
+# every name is listed. nextpnr ignores a constraint for a port the design does not have (warning only).
+# rtl/build/build.sh refuses to build if a top-level port has NO constraint here: an unconstrained
+# output would be placed on a random pin and could drive against the PHY or the SDRAM.
+
+# ---- clock, LED/UART, button ----
+LOCATE COMP "clk25" SITE "P6";        IOBUF PORT "clk25" IO_TYPE=LVCMOS33;
+FREQUENCY PORT "clk25" 25 MHZ;
+# T6 = user LED (active low) = LiteX's serial TX ("J19 DATA_LED-")
+LOCATE COMP "led_tx" SITE "T6";       IOBUF PORT "led_tx" IO_TYPE=LVCMOS33;
+LOCATE COMP "uart_tx" SITE "T6";      IOBUF PORT "uart_tx" IO_TYPE=LVCMOS33;
+# R7 = user button (active low) = LiteX's serial RX ("J19 KEY+")
+LOCATE COMP "btn_n" SITE "R7";        IOBUF PORT "btn_n" IO_TYPE=LVCMOS33;
+
+# ---- scope outputs: HUB75 connector J1, data pins in LiteX order C4 D4 E4 (GND) D3 F5 E3 ----
+# [LiteX table; not yet checked with a multimeter on the owner's board: docs/scope_plan.md step 0]
+# HUB75 pins go through 3.3 V -> 5 V level shifters, output only: fine for a probe, the scope sees 5 V.
+# All channels pass through the same kind of buffer, so their delay is about equal; the plan measures the
+# skew between channels with a test pattern before using differences.
+LOCATE COMP "probe" SITE "C4";        IOBUF PORT "probe" IO_TYPE=LVCMOS33;
+LOCATE COMP "dbg[0]" SITE "D4";       IOBUF PORT "dbg[0]" IO_TYPE=LVCMOS33;
+LOCATE COMP "dbg[1]" SITE "E4";       IOBUF PORT "dbg[1]" IO_TYPE=LVCMOS33;
+LOCATE COMP "dbg[2]" SITE "D3";       IOBUF PORT "dbg[2]" IO_TYPE=LVCMOS33;
+
+# ---- Ethernet port 0 (eth 0): RX. top_m3 names eth_*, top_v1 names a_* (port A) ----
+LOCATE COMP "eth_rxc" SITE "J1";      IOBUF PORT "eth_rxc" IO_TYPE=LVCMOS33;
+FREQUENCY PORT "eth_rxc" 125 MHZ;
+LOCATE COMP "eth_rx_ctl" SITE "J2";   IOBUF PORT "eth_rx_ctl" IO_TYPE=LVCMOS33;
+LOCATE COMP "eth_rxd[0]" SITE "K2";   IOBUF PORT "eth_rxd[0]" IO_TYPE=LVCMOS33;
+LOCATE COMP "eth_rxd[1]" SITE "J3";   IOBUF PORT "eth_rxd[1]" IO_TYPE=LVCMOS33;
+LOCATE COMP "eth_rxd[2]" SITE "K1";   IOBUF PORT "eth_rxd[2]" IO_TYPE=LVCMOS33;
+LOCATE COMP "eth_rxd[3]" SITE "K3";   IOBUF PORT "eth_rxd[3]" IO_TYPE=LVCMOS33;
+
+LOCATE COMP "a_rxc" SITE "J1";        IOBUF PORT "a_rxc" IO_TYPE=LVCMOS33;
+FREQUENCY PORT "a_rxc" 125 MHZ;
+LOCATE COMP "a_rx_ctl" SITE "J2";     IOBUF PORT "a_rx_ctl" IO_TYPE=LVCMOS33;
+LOCATE COMP "a_rxd[0]" SITE "K2";     IOBUF PORT "a_rxd[0]" IO_TYPE=LVCMOS33;
+LOCATE COMP "a_rxd[1]" SITE "J3";     IOBUF PORT "a_rxd[1]" IO_TYPE=LVCMOS33;
+LOCATE COMP "a_rxd[2]" SITE "K1";     IOBUF PORT "a_rxd[2]" IO_TYPE=LVCMOS33;
+LOCATE COMP "a_rxd[3]" SITE "K3";     IOBUF PORT "a_rxd[3]" IO_TYPE=LVCMOS33;
+
+# ---- Ethernet port 1 (eth 1): TX. top_v1 port B ----
+LOCATE COMP "b_txc" SITE "J16";       IOBUF PORT "b_txc" IO_TYPE=LVCMOS33;
+LOCATE COMP "b_tx_ctl" SITE "K14";    IOBUF PORT "b_tx_ctl" IO_TYPE=LVCMOS33;
+LOCATE COMP "b_txd[0]" SITE "K16";    IOBUF PORT "b_txd[0]" IO_TYPE=LVCMOS33;
+LOCATE COMP "b_txd[1]" SITE "J15";    IOBUF PORT "b_txd[1]" IO_TYPE=LVCMOS33;
+LOCATE COMP "b_txd[2]" SITE "J14";    IOBUF PORT "b_txd[2]" IO_TYPE=LVCMOS33;
+LOCATE COMP "b_txd[3]" SITE "K15";    IOBUF PORT "b_txd[3]" IO_TYPE=LVCMOS33;
+
+# Not used yet (kept for reference): eth 0 TX  txc L1, tx_ctl L2, txd M2 M1 P1 R1
+#                                    eth 1 RX  rxc M16, rx_ctl P16, rxd M15 R16 L15 L16
+#                                    MDIO T4, MDC R5 (shared); PHY reset R6 (LiteX leaves it alone)

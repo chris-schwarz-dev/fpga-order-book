@@ -6,7 +6,7 @@ Modes:
   raw   our exact frames from net/frames.py via Npcap (needs `pip install scapy` + Npcap)
 
 Mold sequence numbers count MESSAGES: next packet seq = seq + count.
-Spec: docs/specs/sender.md. Run from python/:
+Run from python/:
   python send_data.py pcap --gen 1000 --seed 1 -o ../build/feed.pcap
   python send_data.py udp  --itch ../build/stim.itch --dst-ip 192.168.10.2 --pps 1000
 """

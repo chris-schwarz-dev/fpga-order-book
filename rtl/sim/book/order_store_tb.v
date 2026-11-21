@@ -7,7 +7,7 @@
 //     that edge's writes (blocking), THEN the read of the same edge samples the shadow.
 //     So the expected read data is "the memory after this cycle's writes" = RDW "NEW".
 //     Each field has a written-flag: a slot never written reads X in the DUT (BRAM is not
-//     cleared, spec question 3) and is not compared.
+//     cleared) and is not compared.
 //   - Every negedge: rd_valid == (rd_en one edge earlier && !rst), and when valid every
 //     written field == shadow. This runs during ALL tests, including the list tests.
 //
@@ -18,7 +18,7 @@
 //   T3 directed list ops on list 0: ADD to empty (no 2nd-cycle write), remove middle,
 //      remove head, remove tail, remove the only node
 //   T4 random list ops: 4 lists, ADD at tail 45 % / REMOVE random member 40 % / PARTIAL 15 %,
-//      driven with the spec B4 sequences using the prev/next the DUT returns;
+//      driven with the usual list sequences using the prev/next the DUT returns;
 //      after EVERY op walk every list head->tail via rd_next and tail->head via rd_prev:
 //      same members, same order as the model, NULL at both ends, data == model
 //   Coverage gate: RDW collisions on each memory, every remove position, ADD to empty.

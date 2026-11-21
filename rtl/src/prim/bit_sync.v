@@ -1,4 +1,4 @@
-// bit_sync -- multi-flop synchroniser for a single-bit LEVEL signal (spec: docs/specs/async_fifo.md)
+// bit_sync -- multi-flop synchroniser for a single-bit LEVEL signal
 //
 // d_in:    asynchronous to clk; must come straight from a flop in the source domain
 //          (no combinational logic in front) and stay stable for several clk cycles.

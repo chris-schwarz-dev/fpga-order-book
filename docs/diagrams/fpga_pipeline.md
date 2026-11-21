@@ -105,4 +105,5 @@ sequenceDiagram
 
 `t_in` happens in `rx_clk` while `ts_counter` runs in `core_clk`, and subtracting two unrelated clocks
 gives a meaningless number. How the timestamp crosses domains, and how large its error is in cycles, is an
-open decision (`docs/architecture.md` §5). Every latency number in this repo is **measured**, never estimated.
+open decision (`docs/architecture.md` §5). Rule for this repo: latency numbers are **measured**, never estimated. So far only simulated cycle counts
+exist (README, "Measured"); no latency has been measured on hardware yet.

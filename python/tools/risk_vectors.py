@@ -1,8 +1,8 @@
-"""Test vectors for rtl/sim/risk/risk_gate_tb.v (spec: docs/specs/risk_gate.md).
+"""Test vectors for rtl/sim/risk/risk_gate_tb.v.
 
 Usage (from python/):   python -m tools.risk_vectors [--seed 1] [-n 3000] [-o ../build/sim]
 
-The oracle below is the rule table of the spec written as a function; the RTL is compared against it.
+The oracle below is the rule table of risk_gate.v written as a function; the RTL is compared against it.
 The configuration is SMALL on purpose so that every boundary (and the 'ask + COLLAR wraps' case) is reachable:
     PRICE_W 10, QTY_W 8, MAX_QTY 100, COLLAR 20, MIN_PRICE 2, MAX_PRICE 1000        (the TB uses the same numbers)
 Writes
@@ -24,7 +24,7 @@ NAMES = ('pass', 'kill', 'qty', 'price', 'noref', 'collar')
 
 
 def decide(kill, side, price, qty, bid_vld, ask_vld, bid, ask):
-    """Reason code, rule order = the table in the spec (python ints: no overflow, by construction)."""
+    """Reason code, rule order = the table in risk_gate.v (python ints: no overflow, by construction)."""
     if kill:
         return 1
     if qty == 0 or qty > MAX_QTY:

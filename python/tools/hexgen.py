@@ -1,4 +1,4 @@
-"""Stimulus -> files for core_tb (M4) and replay_bram (M5). Spec: docs/specs/core_top.md section 3.
+"""Stimulus -> files for core_tb (M4) and replay_bram (M5).
 
 Usage (from python/):   python -m tools.hexgen [--n 3000] [--seed 1] [--depth 5] [--out ../build/sim]
 

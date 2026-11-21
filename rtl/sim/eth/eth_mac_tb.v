@@ -21,8 +21,8 @@
 //   - Mid-frame reset: frame cut after 50 bytes, reset, counters must read 0, next frame clean.
 //   - rx_dv never drops inside a frame (GMII at 1 Gb/s): a gap in rx_dv IS the end of the frame.
 //
-// Not done here (spec asks for it, your part): python/tools/mac_vectors.py writing the stream and the
-// expected words from net/frames.py, read with $readmemh, so generator and checker are independent.
+// Not done here: a Python generator (python/tools/mac_vectors.py) writing the stream and the expected words
+// from net/frames.py, read with $readmemh, so that generator and checker are independent.
 `timescale 1ns/1ps
 
 module eth_mac_tb;

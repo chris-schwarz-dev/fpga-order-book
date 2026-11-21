@@ -146,7 +146,7 @@ module itch_parser#(
                 in_msg <= 0;
                 if (!known) begin if (cnt_other != CNT_MAX) cnt_other <= cnt_other + 1; end
                 else if (in_err) begin if (cnt_err != CNT_MAX) cnt_err <= cnt_err + 1; end
-                // FIX: noeop (line 126) + 1-byte bad length in the SAME edge: two NBAs to cnt_len, the
+                // noeop (line 126) + 1-byte bad length in the SAME edge: two NBAs to cnt_len, the
                 //      last one wins -> only +1. Add both here (this assignment overrides the one above).
                 else if (i != LEN(t)-1) begin if (cnt_len != CNT_MAX) cnt_len <= (in_sop && in_msg && cnt_len != CNT_MAX-1) ? cnt_len + 2 : cnt_len + 1; end
                 else if (nxt_side_bad) begin if (cnt_side != CNT_MAX) cnt_side <= cnt_side + 1; end

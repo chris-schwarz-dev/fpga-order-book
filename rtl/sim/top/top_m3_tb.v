@@ -1,4 +1,4 @@
-// top_m3_tb -- end-to-end testbench for rtl/src/top/top_m3.v (spec: docs/specs/m3_hello_wire.md sections 2-3)
+// top_m3_tb -- end-to-end testbench for rtl/src/top/top_m3.v
 // Run: rtl/sim/run_tests.sh top_m3   (PRE: python -m tools.rgmii_vectors -> build/sim/top_*.hex)
 //
 // RGMII pins -> rgmii_rx_phy -> eth_mac -> eth_udp_rx -> counters -> stats_uart -> led_tx pin, all with SIM = 1.

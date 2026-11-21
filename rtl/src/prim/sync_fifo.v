@@ -1,4 +1,4 @@
-// sync_fifo -- single-clock FIFO (spec: docs/specs/sync_fifo.md)
+// sync_fifo -- single-clock FIFO
 //
 // Reset:      synchronous, active-high rst
 // Read:       rd_valid is high 1 cycle after an accepted pop (rd_en && !empty)

@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/eth/eth_udp_rx_tb.v (spec: docs/specs/eth_udp_rx.md section 3).
+"""Test vectors for rtl/sim/eth/eth_udp_rx_tb.v.
 
 Usage (from python/):   python -m tools.udp_vectors [--seed 1] [-n 400] [-o ../build/sim]
 

@@ -1,8 +1,8 @@
 `timescale 1ns/1ps
-// risk_gate -- pre-trade check, one register stage (spec: docs/specs/risk_gate.md)
+// risk_gate -- pre-trade check, one register stage
 // A request (side, price, qty) is checked against fixed limits and the current top of book; the answer
 // (pass / reject + reason) is registered, so it is valid exactly ONE cycle after req_valid.
-// First failing rule wins (priority = table order in the spec): 1 KILL, 2 BAD_QTY, 3 BAD_PRICE, 4 NO_REF, 5 COLLAR.
+// First failing rule wins (priority = the order listed here): 1 KILL, 2 BAD_QTY, 3 BAD_PRICE, 4 NO_REF, 5 COLLAR.
 // Collar is one-sided: a buy may not be priced above ask + COLLAR, a sell not below bid - COLLAR.
 // Both sums are done with one extra bit so they cannot wrap around.
 module risk_gate #(

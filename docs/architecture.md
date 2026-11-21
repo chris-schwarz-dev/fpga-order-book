@@ -4,8 +4,8 @@ Status: **proposal v1 (2026-10-10)**. Everything here is a plan, not a measureme
 **[estimate]** must be replaced by measured values; items tagged **[verify]** come from my memory of an
 external spec and must be checked against the source document before you rely on them.
 
-Rules of the repo still apply: you write the RTL and testbenches; specs here say *what* a module must do,
-never *how*. Specs deliberately do not list every edge case — finding them is part of the exercise.
+This document was written before the RTL. Where it and the RTL disagree, the RTL, its testbenches and
+`docs/known_issues.md` are right. Who wrote what: README, "Authorship".
 
 ---
 
@@ -93,14 +93,14 @@ sustained, the FIFO fills and you must define what happens (count + drop, never 
 Directory proposal under `rtl/src/`: `prim/`, `eth/`, `itch/`, `book/`, `risk/`, `top/`.
 "ml_fpga" column = how much of the pattern you already own.
 
-| Module | Dir | Purpose | Key spec points | Milestone | ml_fpga |
+| Module | Dir | Purpose | Key points | Milestone | ml_fpga |
 |---|---|---|---|---|---|
-| `sync_fifo` | prim | Decouple stages in one clock domain; free-list; msg/event queues | 1 word/cycle both ports, never corrupt on overflow/underflow, BRAM-inferable | M0 → **spec'd** | partial (BRAM style) |
-| `async_fifo` | prim | Cross rx_clk→core_clk→tx_clk | Gray pointers, full in write domain, empty in read domain | M0 → **spec'd** | new |
+| `sync_fifo` | prim | Decouple stages in one clock domain; free-list; msg/event queues | 1 word/cycle both ports, never corrupt on overflow/underflow, BRAM-inferable | M0 | partial (BRAM style) |
+| `async_fifo` | prim | Cross rx_clk→core_clk→tx_clk | Gray pointers, full in write domain, empty in read domain | M0 | new |
 | `bit_sync` | prim | 2-flop synchroniser for single-bit levels (resets, status) | Level signals only, never buses | M0 (inside async_fifo) | new |
 | `bram_sdp` | prim | Inference-friendly simple dual-port RAM | 1-cycle registered read; documented read-during-write behaviour | M0/M1 | yes (`image_bram`) |
-| `byte_frame_parser` | prim | Toy: cut-through parse of a made-up framed byte stream | FSM, resync after bad frame | M0 → **spec'd** | partial (cmd_ctrl) |
-| `sorted_insert` | prim | Toy: N-entry sorted register array, parallel compare + shift | 1-op/cycle insert/remove, reports best | M0 → **spec'd** | new |
+| `byte_frame_parser` | prim | Toy: cut-through parse of a made-up framed byte stream | FSM, resync after bad frame | M0 | partial (cmd_ctrl) |
+| `sorted_insert` | prim | Toy: N-entry sorted register array, parallel compare + shift | 1-op/cycle insert/remove, reports best | M0 | new |
 | `ts_counter` | prim | Free-running hardware timestamp | Width/wrap documented; sampled across domains per §5 | M5 | yes (`cycle_counter`) |
 | `crc32_byte` | eth | CRC-32 over a byte stream (FCS) | Checked against Python (`zlib.crc32`) test vectors | M3/M7 | new |
 | `rgmii_rx_phy` | eth | DDR input → byte stream in rx_clk | Uses `IDDRX1F`; delay handling per board (see hw doc) | M3 | new |
@@ -125,7 +125,7 @@ Directory proposal under `rtl/src/`: `prim/`, `eth/`, `itch/`, `book/`, `risk/`,
 | `top_v2` / `top_v1` | top | Wiring only | No logic beyond reset/clock plumbing | M5 / M7 | yes |
 
 ### 4a. RTL modules implied elsewhere but missing above (added 2026-11-10)
-| Module | Dir | Purpose | Key spec points | Milestone | ml_fpga |
+| Module | Dir | Purpose | Key points | Milestone | ml_fpga |
 |---|---|---|---|---|---|
 | `reset_sync` | prim | Per-domain reset synchroniser (§2 requires one per async domain) | Async assert / sync deassert or fully sync — choose and justify; `bit_sync` is for levels only | M0/M3 | partial (`clk_reset_gen`) |
 | `clk_gen` | top | PLL wrapper producing core_clk / tx_clk | ECP5 `EHXPLLL`; lock feeds reset release | M3/M5 | partial (Gowin rPLL) |
@@ -212,7 +212,7 @@ mean bits-arithmetic underestimates blocks.
 
 ## 8. Build order mapped to the roadmap
 
-M0 prim/ (specs in `docs/specs/`) → M1/M2 Python (oracle, parsers; define the book dump format first —
+M0 prim/ → M1/M2 Python (oracle, parsers; define the book dump format first —
 it is the contract `book_dump` must meet) → M3 `rgmii_rx_phy` + `crc32_byte` spike → M4
 `itch_parser`/`order_map`/`level_book`/`book_engine` in sim → M5 `replay_bram` + `ts_counter` on board →
 M6 `risk_gate` → M7 full MAC/TX path → M8 RMII adapter.

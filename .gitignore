@@ -3,7 +3,7 @@
 *.vcd
 *.fst
 *.log
-build/
+/build/
 sim/out/
 *.bit
 *.svf

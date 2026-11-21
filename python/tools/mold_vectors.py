@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/itch/moldudp64_rx_tb.v (spec: docs/specs/moldudp64_rx.md section 4).
+"""Test vectors for rtl/sim/itch/moldudp64_rx_tb.v.
 
 Usage (from python/):   python -m tools.mold_vectors [--seed 1] [-n 300] [-o ../build/sim]
 

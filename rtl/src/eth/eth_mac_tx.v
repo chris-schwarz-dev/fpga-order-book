@@ -1,6 +1,5 @@
 `timescale 1ns/1ps
 // eth_mac_tx -- frame bytes in (dst MAC .. payload, no preamble, no FCS), GMII-style bytes out
-// (spec: docs/specs/eth_tx.md section 1).
 //
 // Wire format: 7 x 55, D5, frame, 00 padding to MIN_FRAME bytes, FCS (LSB first), then >= IFG idle cycles.
 // Handshake: in_ready is a per-BYTE ready (udp_tx holds its byte while it is low).
@@ -14,13 +13,9 @@
 //   one 00 byte, then a deliberately WRONG FCS (crc not inverted), so every receiver drops it; the rest of
 //   that frame is read and thrown away in IDLE. Counted in cnt_drop. udp_tx never underruns (it pads).
 //
-// FIX (vs your version): Verilog syntax (begin/end instead of ":", if (...), no ++); outputs were declared
-//   as inputs; vectors were declared as arrays ("reg hold[7:0]" = 8 one-bit regs, not one 8-bit reg);
-//   crc32_byte is a module, not a function -> one instance on the byte being sent; `k` needs >1 bit;
-//   `in_ready`, `state`, `first`, `b` were missing; the FCS line was pseudocode; the localparam IFG
-//   clashed with the parameter IFG (now S_IFG); the crc must not change during FCS (it does not: it is
-//   only updated in DATA/PAD); IFG counts so the line is idle for exactly IFG cycles (IFG-1 in S_IFG +
-//   at least 1 in IDLE); counters saturate.
+// Notes: crc32_byte is a module, so one instance runs on the byte being sent; the crc is only updated in
+//   DATA/PAD, so it does not change during FCS; IFG counts so the line is idle for exactly IFG cycles
+//   (IFG-1 in S_IFG + at least 1 in IDLE); counters saturate.
 module eth_mac_tx #(
     parameter MIN_FRAME = 60,          // bytes before the FCS (64 with it)
     parameter IFG = 12,                // idle cycles after the FCS, >= 2

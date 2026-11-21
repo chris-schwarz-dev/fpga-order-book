@@ -1,4 +1,4 @@
-// async_fifo -- dual-clock FIFO, Gray-coded pointers (spec: docs/specs/async_fifo.md)
+// async_fifo -- dual-clock FIFO, Gray-coded pointers
 // TODO header: reset assumption, read latency, measured write->read latency, DEPTH >= 4
 `timescale 1ns/1ps
 

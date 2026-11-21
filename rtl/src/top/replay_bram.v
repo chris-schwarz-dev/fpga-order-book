@@ -1,5 +1,4 @@
 `timescale 1ns/1ps
-// FIX: split out of rtl/top_v2.v (one module per file, spec path docs/specs/top_v2.md section 1)
 module replay_bram #(
     parameter DEPTH = 16384,                    // bytes; 16 KB = 128 kbit [estimate: 8 EBR at 2048x9]
     parameter INIT_FILE = "replay.hex",
@@ -34,12 +33,12 @@ module replay_bram #(
         .re(re), .rd_addr(addr), .rd_data(q), .rd_valid(q_vld));
     assign out_err = 1'b0;
 
-    // FIX: pseudocode -> Verilog. Read-ahead rule: `addr` is always the NEXT address to read; a read
-    //      issued in cycle t (re = 1) delivers q in cycle t+1, and that q is consumed by the state the FSM
-    //      is in at t+1. So every state that consumes a byte AND has a successor byte issues the next
-    //      read in the same cycle. The pseudocode's re = "not IDLE/END/GAP" was one cycle off at both
-    //      ends of a gap: it issued a read in the cycle of the last message byte (its q then arrives in
-    //      S_GAP and is lost) and none in the last gap cycle (S_LEN_HI then has no q).
+    // Read-ahead rule: `addr` is always the NEXT address to read; a read issued in cycle t (re = 1)
+    //      delivers q in cycle t+1, and that q is consumed by the state the FSM is in at t+1. So every
+    //      state that consumes a byte AND has a successor byte issues the next read in the same cycle.
+    //      A read enable of "not IDLE/END/GAP" would be one cycle off at both ends of a gap: it would
+    //      issue a read in the cycle of the last message byte (its q then arrives in S_GAP and is lost)
+    //      and none in the last gap cycle (S_LEN_HI then has no q).
     wire [15:0] len_now = {len_hi, q};
     always @(*) begin
         case (state)

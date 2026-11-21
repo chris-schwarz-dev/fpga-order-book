@@ -1,4 +1,4 @@
-// udp_tx_tb -- self-checking testbench for rtl/src/eth/udp_tx.v (spec: docs/specs/udp_tx.md section 1)
+// udp_tx_tb -- self-checking testbench for rtl/src/eth/udp_tx.v
 // Run: rtl/sim/run_tests.sh udp_tx   (PRE: python -m tools.tx_vectors; PAY_LEN = 32 and 5)
 // Seed: vvp ... +SEED=<n>  (gaps, back-pressure)
 //

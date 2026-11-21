@@ -1,4 +1,4 @@
-// core_tb -- end-to-end testbench for rtl/src/top/core_top.v (spec: docs/specs/core_top.md section 5)
+// core_tb -- end-to-end testbench for rtl/src/top/core_top.v
 // Run: rtl/sim/run_tests.sh core
 //      PRE : python -m tools.hexgen        -> build/sim/core_in.hex, core_n.hex, oracle_dump.txt
 //      sim : this bench                    -> build/sim/rtl_dump.txt

@@ -11,13 +11,13 @@
 //     legitimately used here: an async FIFO's full is allowed to be late, so the TB cannot predict it).
 //     Every rd_valid word must equal the queue front. At the end the FIFO is drained and the number
 //     of words read must equal the number written (nothing lost / duplicated).
-//   - Safety (spec point 3): `occ` = words pushed - words popped (true occupancy).
+//   - Safety: `occ` = words pushed - words popped (true occupancy).
 //       at a wr_clk edge: occ == DEPTH  -> full  must be 1  (never "not full" when full)
 //       at a rd_clk edge: occ == 0      -> empty must be 1  (never "not empty" when empty)
 //     The reverse (full while occ < DEPTH) is allowed: that is the conservative lag.
 //   - Overflow guard: occ must never exceed DEPTH.
 //   - Inputs change at the negedge of their own clock.
-//   - Latency (spec point 6): a phase with an empty FIFO, rd_en held high and single isolated writes.
+//   - Latency: a phase with an empty FIFO, rd_en held high and single isolated writes.
 //     Measured = rd_clk posedges after the write edge up to and including the edge that sets rd_valid.
 //   - Coverage gate: full reached, empty-refused pops, refused pushes, max fill == DEPTH.
 //

@@ -1,4 +1,4 @@
-// rx_to_core_tb -- bench for rtl/src/eth/rx_to_core.v (spec: docs/specs/top_v1.md section 2)
+// rx_to_core_tb -- bench for rtl/src/eth/rx_to_core.v
 // Run: rtl/sim/run_tests.sh rx_to_core
 //
 // Writer (rx_clk): random messages 1..40 bytes, sop..eop, back to back with random gaps, err = 0.

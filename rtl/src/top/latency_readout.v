@@ -1,5 +1,4 @@
 `timescale 1ns/1ps
-// FIX: split out of rtl/top_v2.v (spec: docs/specs/top_v2.md section 3); pseudocode -> Verilog.
 module latency_readout #(
     parameter TS_W = 32,
     parameter NB = 16,                          // histogram bins
@@ -18,8 +17,7 @@ module latency_readout #(
 );
     wire [TS_W-1:0] lat = done_ts_out - done_ts_in;      // modulo 2**TS_W: right across one wrap
 
-    // FIX: `k = ...; if k > NB-1: k = NB-1` is a variable assigned inside a clocked block in the
-    //      pseudocode. As a wire it is plain combinational logic (a shift and a compare), no extra flop.
+    // The bin index is plain combinational logic (a shift and a compare), no extra flop.
     wire [TS_W-1:0] bin_raw = lat >> BIN_SHIFT;
     wire [31:0]     k       = (bin_raw > NB - 1) ? NB - 1 : bin_raw;
 

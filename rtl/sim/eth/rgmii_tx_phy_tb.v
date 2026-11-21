@@ -1,4 +1,4 @@
-// rgmii_tx_phy_tb -- bench for rtl/src/eth/rgmii_tx_phy.v, SIM = 1 model (spec: docs/specs/eth_tx.md section 3)
+// rgmii_tx_phy_tb -- bench for rtl/src/eth/rgmii_tx_phy.v, SIM = 1 model
 // Run: rtl/sim/run_tests.sh rgmii_tx_phy
 //
 // Random {tx_en, tx_er, tx_data} every cycle. A receiver like the PHY's samples the pins 2 ns after each txc

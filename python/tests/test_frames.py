@@ -3,7 +3,7 @@
 Run from the repo root:
     PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest python/tests/test_frames.py -q
 
-Contract: docs/specs/frames.md. Expected header bytes are written by hand from RFC 791 (IPv4),
+Expected header bytes are written by hand from RFC 791 (IPv4),
 RFC 768 (UDP), IEEE 802.3 (Ethernet II) and docs/reference/moldudp64-spec.pdf, field by field,
 never copied from build_frame output. Known-answer values: CRC-32 check value 0xCBF43926 for
 b"123456789"; IPv4 checksum 0xB861 for the classic example header.

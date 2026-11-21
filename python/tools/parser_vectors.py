@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/itch/itch_parser_tb.v (spec: docs/specs/itch_parser.md section 4).
+"""Test vectors for rtl/sim/itch/itch_parser_tb.v.
 
 Usage (from python/):   python -m tools.parser_vectors [--seed 1] [-n 3000] [-o ../build/sim]
 
@@ -48,7 +48,7 @@ def pkt(data, cls, rec=None, eop=True, err=False, why=''):
 
 
 def classify(data, err):
-    """Spec precedence at eop: other, err, len, side. Only used to assert that the hand-made
+    """Precedence at eop: other, err, len, side. Only used to assert that the hand-made
     packets below really are what their label says (catches mistakes in THIS file)."""
     t = chr(data[0])
     if t not in LENGTHS:

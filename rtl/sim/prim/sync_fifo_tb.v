@@ -4,7 +4,7 @@
 //
 // How it checks
 //   - Reference model: a SystemVerilog queue `q`, updated at every posedge with the same
-//     acceptance rule as the spec (push iff wr_en && !full, pop iff rd_en && !empty), but
+//     acceptance rule as the RTL (push iff wr_en && !full, pop iff rd_en && !empty), but
 //     computed from the MODEL's fill level, never from the DUT's flags.
 //   - Inputs change only at negedge; outputs are checked at negedge (settled, no races).
 //   - Every cycle: empty, full, count, rd_valid compared to the model; rd_data compared

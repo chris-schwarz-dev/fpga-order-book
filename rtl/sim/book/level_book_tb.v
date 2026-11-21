@@ -3,7 +3,7 @@
 // Seed: vvp ... +SEED=<n>
 //
 // Two references
-//   1) MIRROR: the spec 3b rules written as plain array code (scan for the hit, scan for the
+//   1) MIRROR: the level_book rules written as plain array code (scan for the hit, scan for the
 //      insert position, shift loops). No popcount, no parallel compare -> different code path.
 //      Applied at every posedge with op_valid; compared at every negedge:
 //      the whole array (vld for every entry, fields of valid entries), best_*, every resp_*,

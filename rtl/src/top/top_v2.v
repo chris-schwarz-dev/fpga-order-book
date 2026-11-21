@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
-// top_v2 -- M5 "V2 on board": core fed from a BRAM image (spec: docs/specs/top_v2.md section 4)
-// FIX: split out of rtl/top_v2.v; the comment-only body is now wiring. Added parameters (all have board
+// top_v2 -- M5 "V2 on board": core fed from a BRAM image
+// split out of rtl/top_v2.v; the comment-only body is now wiring. Added parameters (all have board
 //      defaults): SIM (TB clock instead of the PLL), INIT_FILE, BAUD, STATS_PERIOD, AUTOSTART, PROBE_IDX.
 //
 // stats_uart value index -> name (copy this list into python/tools/uart_read.py NAMES['m5']):
@@ -25,7 +25,8 @@ module top_v2 #(
     input  wire clk25,                          // P6
     input  wire btn_n,                          // R7, active low: press = start the replay
     output wire uart_tx,                        // T6 (J19 DATA_LED-)
-    output wire probe                           // a free output pin for the scope (§5) [pin: verify]
+    output wire probe,                          // scope: high from the first byte of message PROBE_IDX to its done_valid
+    output wire [2:0] dbg                       // scope: {core_clk / 16, done toggle, message-start toggle}
 );
     localparam TS_W = 32, CNT_W = 32, NB = 16, DUMP = 5;
     localparam E_W = 4 * SLOT_W + 66;
@@ -117,7 +118,7 @@ module top_v2 #(
 
     // ---- probe: high from the sop of message PROBE_IDX (as the parser sees it) to its done_valid.
     //      Width = (done_ts_out - done_ts_in) + 1 cycle: ts_out is sampled in S_DONE, done_valid is
-    //      the cycle after. The TB checks exactly that; on the scope it is the "+-1 cycle" of the spec.
+    //      the cycle after. The TB checks exactly that; on the scope it is the "+-1 cycle" tolerance of the comparison.
     reg [31:0] sop_cnt, done_cnt;
     reg        probe_r;
     always @(posedge core_clk) begin
@@ -182,4 +183,24 @@ module top_v2 #(
 
     stats_uart #(.NV(NV), .CLK_HZ(CORE_HZ), .BAUD(BAUD), .PERIOD(STATS_PERIOD)) u_stats (
         .clk(core_clk), .rst(rst), .values(values), .tx(uart_tx));
+
+    // ---- more scope outputs (docs/scope_plan.md). Toggles instead of pulses: a 1-cycle pulse is only 8 ns wide
+    //      at 125 MHz, a toggle is a square wave whose half period is the message period.
+    //      dbg[0] toggles when a message starts entering the core, dbg[1] when the engine finished one,
+    //      dbg[2] = core_clk / 16 (frequency reference for converting cycles to ns).
+    reg       sop_tog, done_tog;
+    reg [3:0] clk_div;
+    always @(posedge core_clk) begin
+        if (rst) begin
+            sop_tog <= 0;
+            done_tog <= 0;
+            clk_div <= 0;
+        end
+        else begin
+            clk_div <= clk_div + 1'b1;
+            if (r_valid && r_sop) sop_tog <= ~sop_tog;
+            if (done_valid)       done_tog <= ~done_tog;
+        end
+    end
+    assign dbg = {clk_div[3], done_tog, sop_tog};
 endmodule

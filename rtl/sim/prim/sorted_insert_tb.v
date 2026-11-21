@@ -13,9 +13,9 @@
 //     deletion loop -- deliberately the slow, obvious algorithm, not the parallel one.
 //   - After EVERY op (checked at the negedge after the edge): op_done/op_found/op_rejected,
 //     count, best_valid, best_key and all valid entries vs the model.
-//   - Independent invariant (spec point 1), not using the model: valid entries strictly
+//   - Independent invariant, not using the model: valid entries strictly
 //     ordered best-first (descending for bids, ascending for asks).
-//   - Ops back-to-back every cycle in the busy phase (spec point 6); random gaps elsewhere.
+//   - Ops back-to-back every cycle in the busy phase; random gaps elsewhere.
 //   - Key range 0..2N-1 (plus the extremes 0 and all-ones) so duplicates, full and empty happen
 //     constantly. Coverage gate FAILs if any corner was never hit.
 `timescale 1ns/1ps

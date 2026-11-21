@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/eth/udp_tx_tb.v and rtl/sim/top/event_formatter_tb.v (spec: docs/specs/udp_tx.md).
+"""Test vectors for rtl/sim/eth/udp_tx_tb.v and rtl/sim/top/event_formatter_tb.v.
 
 Usage (from python/):   python -m tools.tx_vectors [--seed 1] [-n 150] [-o ../build/sim]
 

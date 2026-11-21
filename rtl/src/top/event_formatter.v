@@ -1,11 +1,11 @@
 `timescale 1ns/1ps
-// event_formatter -- one event in, one fixed-size record out (spec: docs/specs/udp_tx.md section 2)
+// event_formatter -- one event in, one fixed-size record out
 //   record, REC_LEN = 32 bytes, all multi-byte fields big endian:
 //     0 type | 1 reason | 2 side | 3 flags (bit0 = kill) | 4..7 seq | 8..15 ts_in | 16..23 ts_out | 24..27 price | 28..31 qty
 //   seq = number of records accepted before this one (the first record carries 0); the PC sees a gap when events were dropped.
 //   Drop policy: an event that arrives while a record is still being sent is DROPPED and counted (never blocks the core).
 //   The record is streamed from a snapshot taken when the event is accepted: gap-free as long as pay_ready stays 1.
-// FIX (vs pseudocode): the pseudocode had no declarations/assigns; timestamps are zero-extended to 64 bit.
+// Timestamps are zero-extended to 64 bit.
 module event_formatter #(
     parameter REC_LEN = 32,                  // the layout above is 32 bytes: other values truncate / zero-pad
     parameter TS_W    = 32

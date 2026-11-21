@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/eth/rgmii_rx_phy_tb.v and rtl/sim/top/top_m3_tb.v (spec: docs/specs/m3_hello_wire.md).
+"""Test vectors for rtl/sim/eth/rgmii_rx_phy_tb.v and rtl/sim/top/top_m3_tb.v.
 
 Usage (from python/):   python -m tools.rgmii_vectors [--seed 1] [-n 40] [-o ../build/sim]
 

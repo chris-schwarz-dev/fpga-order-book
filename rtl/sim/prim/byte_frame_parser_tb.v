@@ -8,18 +8,18 @@
 //       bad checksum   -> the same P events (cut-through!), then R bad
 //       oversized len  -> A5, type, len 33..255, nothing else; DUT must emit nothing
 //       garbage        -> 0..4 random bytes != 0xA5 between segments; DUT must emit nothing
-//     Payload bytes are fully random and DO include 0xA5 (spec question 2: no mis-resync inside a
+//     Payload bytes are fully random and DO include 0xA5 (no mis-resync inside a
 //     frame, because the FSM only hunts for SYNC in HUNT).
 //   - Expected events go into one ordered queue; the monitor (negedge) pops one per out_valid /
 //     frame_ok / frame_bad pulse and compares. Any pulse with an empty queue is a FAIL.
 //   - drop_count compared after every bad frame: min(bad frames since reset, 2^DROP_W - 1).
-//   - in_valid is dropped randomly mid-frame (stall test, spec point 6) except in the back-to-back
-//     phase (spec point 5: zero gap, 1 byte/cycle).
+//   - in_valid is dropped randomly mid-frame (stall test) except in the back-to-back
+//     phase (zero gap, 1 byte/cycle).
 //   - Latency: cycles from the cycle the first payload byte is on in_data to the cycle out_first is high.
 //   - Mid-frame reset: frame cut in the middle, reset, expected queue flushed, next frame must parse.
 //
-// Not done here (spec asks for it, your part): a Python-generated stream read with $readmemh, so that
-// generator and checker are independent of this TB.
+// Not done here: a Python-generated stream read with $readmemh, so that generator and checker are
+// independent of this TB.
 `timescale 1ns/1ps
 
 module byte_frame_parser_tb;

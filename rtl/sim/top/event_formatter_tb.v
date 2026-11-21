@@ -1,4 +1,4 @@
-// event_formatter_tb -- self-checking testbench for rtl/src/top/event_formatter.v (spec: docs/specs/udp_tx.md section 2)
+// event_formatter_tb -- self-checking testbench for rtl/src/top/event_formatter.v
 // Run: rtl/sim/run_tests.sh event_formatter   (PRE: python -m tools.tx_vectors -> build/sim/ev_*.hex)
 // Seed: vvp ... +SEED=<n>  (event times, sink back-pressure)
 //

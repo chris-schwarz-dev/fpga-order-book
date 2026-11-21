@@ -1,4 +1,4 @@
-"""Compare two book dumps block by block. Spec: docs/specs/core_top.md section 4.
+"""Compare two book dumps block by block.
 
 Usage (from python/):   python -m tools.diff_dump ../build/sim/rtl_dump.txt ../build/sim/oracle_dump.txt
 

@@ -1,4 +1,4 @@
-// book_engine_tb -- self-checking testbench for rtl/src/book/book_engine.v (spec docs/specs/book_engine.md §5)
+// book_engine_tb -- self-checking testbench for rtl/src/book/book_engine.v
 // Run: rtl/sim/run_tests.sh book_engine   (big: SLOT_W=10,N=16,B_W=9,WAYS=4 | small: SLOT_W=4,N=4,B_W=3,WAYS=2,CNT_W=3)
 // Seed: vvp ... +SEED=<n>
 //
@@ -33,7 +33,7 @@
 //   level_book response in S_A_LVL.
 //
 // Test list
-//   D  directed (spec §5): A 100@P1, 50@P1, 70@P2 (new best); E partial / exact / too many; X partial / too
+//   D  directed: A 100@P1, 50@P1, 70@P2 (new best); E partial / exact / too many; X partial / too
 //      many; D middle / head / tail of a 3-order level; D unknown; U same price (to the tail), U new price
 //      (side from the node, msg_side deliberately wrong), U unknown old, U new ref live, U old == new;
 //      BAD_ADD (price 0, shares 0), BAD_QTY, DUP; the two oracle-order probes; drain -> empty book

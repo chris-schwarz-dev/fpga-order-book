@@ -1,4 +1,4 @@
-"""Test vectors for rtl/sim/top/top_v1_tb.v (spec: docs/specs/top_v1.md section 5).
+"""Test vectors for rtl/sim/top/top_v1_tb.v.
 
 Usage (from python/):   python -m tools.v1_vectors [--n 400] [--seed 1] [--gap 30] [-o ../build/sim]
 

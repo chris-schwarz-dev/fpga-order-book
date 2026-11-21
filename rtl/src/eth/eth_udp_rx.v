@@ -27,7 +27,7 @@ module eth_udp_rx #(
     reg [7:0]  prev;             // previous byte: 16-bit fields = {prev, in_data} on the odd byte
     reg [16:0] csum;             // one's-complement accumulator (1 carry bit)
     reg [15:0] ip_len, udp_len;
-    reg [16:0] pay_end;          // FIX: was [10:0]. udp_len + 33 goes up to 65568; a wrapped value made a short
+    reg [16:0] pay_end;          // was [10:0]. udp_len + 33 goes up to 65568; a wrapped value made a short
                                  //      frame with a huge (lying) udp_len look "complete". 17 bits hold every value.
     reg        held_vld;         // 1-byte hold register (see 2b)
     reg [7:0]  held;
@@ -37,11 +37,10 @@ module eth_udp_rx #(
     wire [7:0]  b   = in_data;
     wire [10:0] i   = in_sop ? 11'd0 : idx;     // index of THIS byte
 
-    // FIX: everything below was pseudocode; translated to Verilog.
     localparam [2:0] W_NONE = 0, W_NOT_MINE = 1, W_NOT_IP = 2, W_CSUM = 3, W_PORT = 4, W_LEN = 5;
     localparam [CNT_W-1:0] CNT_MAX = {CNT_W{1'b1}};
 
-    // ---- one's-complement sum: nxt_csum includes THIS byte's word (spec 2a: the check at byte 33 needs it)
+    // ---- one's-complement sum: nxt_csum includes THIS byte's word (the check at byte 33 needs it)
     wire        csum_byte = i[0] && (i >= 15) && (i <= 33);          // odd byte = 2nd byte of a header word
     wire [16:0] csum_add  = {1'b0, csum[15:0]} + {1'b0, w16};
     wire [15:0] nxt_csum  = csum_add[15:0] + csum_add[16];            // end-around carry (cannot carry again)
@@ -49,7 +48,7 @@ module eth_udp_rx #(
     // pay_end is written at byte 39; at byte 39 itself use the value being written (the nxt_ trick)
     wire [16:0] pay_end_now = (i == 39) ? {1'b0, w16} + 17'd33 : pay_end;
 
-    // ---- the check for THIS byte (spec 2a table), as a combinational reason code
+    // ---- the check for THIS byte, as a combinational reason code
     reg [2:0] fail_code;
     always @(*) begin
         fail_code = W_NONE;
@@ -68,7 +67,7 @@ module eth_udp_rx #(
         else if (i == 39) begin if (w16 != ip_len - 16'd20 || w16 < 16'd8) fail_code = W_LEN; end
     end
 
-    // FIX: "fail() keeps the FIRST reason" must also hold for a decision made at the eop of this same
+    // "fail() keeps the FIRST reason" must also hold for a decision made at the eop of this same
     //      byte, so drop/why are used through their _now values (register OR this byte's result).
     wire       drop_now = (drop && !in_sop) || (fail_code != W_NONE);
     wire [2:0] why_now  = (drop && !in_sop) ? why : fail_code;
@@ -114,9 +113,9 @@ module eth_udp_rx #(
                 why <= fail_code;
             end
 
-            // ---- 2b: payload out. FIX: hold only the LAST payload byte (its verdict may come later, when
-            //      the frame is padded); every other byte goes out 1 cycle after it arrived. The pseudocode
-            //      held every byte, which needs TWO output words in the eop cycle (held + this one).
+            // ---- 2b: payload out. Hold only the LAST payload byte (its verdict may come later, when
+            //      the frame is padded); every other byte goes out 1 cycle after it arrived. Holding every
+            //      byte would need TWO output words in the eop cycle (held + this one).
             if (!drop_now && is_pay) begin
                 if ({6'd0, i} == pay_end_now && !in_eop) begin  // last payload byte, padding follows
                     held <= b;

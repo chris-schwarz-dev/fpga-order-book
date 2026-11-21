@@ -27,7 +27,7 @@ module order_map #(
     localparam E  = 1 + 64 + SLOT_W;       // one way: {valid, ref, slot}, valid is the MSB
     localparam BW = WAYS * E;
     localparam [CNT_W-1:0] CNT_MAX = {CNT_W{1'b1}};
-    localparam NCH = (64 + B_W - 1) / B_W; // FIX: ceil(64/B_W) chunks, not 64/B_W (that drops the top bits)
+    localparam NCH = (64 + B_W - 1) / B_W; // ceil(64/B_W) chunks, not 64/B_W (that drops the top bits)
 
     reg mem_we;
     reg [B_W-1:0] mem_wr_addr;
@@ -135,10 +135,10 @@ module order_map #(
         cnt_full <= 0;  
         cnt_dup <= 0;  
         cnt_miss <= 0;  
-        occupancy <= 0;                     // FIX: missing ';'
+        occupancy <= 0;                     // missing ';'
     end
     else begin
-        // FIX: Verilog 'if' needs (cond) and begin/end, not 'if cond:' + indentation.
+        // Verilog 'if' needs (cond) and begin/end, not 'if cond:' + indentation.
         //      Without begin/end only the first statement would be inside the if.
         if (clearing) begin
             clr_addr <= clr_addr + 1;
@@ -161,7 +161,7 @@ module order_map #(
         resp_full <= (s1_op == INSERT) && !any_hit && !any_free;
         resp_slot <= (s1_op == INSERT) ? s1_slot : bucket[hit_w*E +: SLOT_W];
         
-        // FIX: pseudocode lines translated. inc(c) = saturating: only add 1 if c != CNT_MAX.
+        // Saturating counters: add 1 only if the counter is not at CNT_MAX.
         if (s1_valid) begin
             if (s1_op == INSERT && any_hit && cnt_dup != CNT_MAX)
                 cnt_dup <= cnt_dup + 1;
@@ -174,6 +174,6 @@ module order_map #(
             if (s1_op == DELETE && do_write)
                 occupancy <= occupancy - 1;
         end
-    end                                     // FIX: closes 'else' (the begin/end pairs were one short)
+    end                                     // closes 'else' (the begin/end pairs were one short)
     end
 endmodule

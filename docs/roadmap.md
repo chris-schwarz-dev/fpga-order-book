@@ -32,6 +32,11 @@ below) so the PHY/pinout unknowns surface while the core is still simple.
 | M7 | **V1**: RGMII MAC (RX+TX, CRC32) + async FIFO into core; acks/fills out the 2nd port | End-to-end: Python sender → port A → acks on port B; per-stage latency table (wire→accepted→egress) |
 | M8 | Tang Nano 20K + RMII adapter (optional second target) | Same core, different adapter only |
 
+**Status 2026-11-20:** what M4 built is a **book builder** (option (a) of `docs/architecture.md` §0,
+question 1): it applies the feed, it does not match crossing orders. Matching (option (b), a `match_unit`)
+is not started; the decision to build it or not is still open. Hardware runs (M5, M7) have not happened
+yet; open issues in `docs/known_issues.md`.
+
 ## M1 / M2 breakdown (Python side, no hardware needed)
 
 Owner writes all code; each step ends with owner-written tests.
@@ -42,7 +47,7 @@ Owner writes all code; each step ends with owner-written tests.
 | M1.2 | ITCH encoder (inverse of M1.1) | `decode(encode(msg)) == msg` for random messages |
 | M1.3 | Stream reader: 2-byte length-prefixed messages from a file, generator-based, tolerant of unknown types | Parses a small real-data slice without error; counts per message type |
 | M1.4 | Reference book: per-order table + per-price FIFO queue, both sides, price-time priority | Directed tests: partial cancel, replace loses priority, delete last order at a level, executed against a missing id |
-| M1.5 | Book-state dump format (best bid/ask, per-level qty, per-level order queue) | Format written down in `docs/specs/`; deterministic output |
+| M1.5 | Book-state dump format (best bid/ask, per-level qty, per-level order queue) | Format defined by `Book.dump()` in `python/book/oracle.py`; deterministic output |
 | M1.6 | Simulated-message generator with a seed, biased toward edge cases | Same seed gives same stream; book invariants hold after every message |
 | M1.7 | Replay real slice and record stats: max live orders, max price levels, message mix | Numbers recorded here; they drive BRAM sizing for M4 |
 | M2.1 | MoldUDP64 wrap, then UDP, IPv4, Ethernet II framing and parsing, plus pcap read/write | Opens in Wireshark; CRC32 matches |
@@ -59,7 +64,7 @@ fabric hot path. Decide before M7; record the decision here.
 
 ## Reference docs
 - `docs/architecture.md` — module inventory, interfaces, clock domains, budgets, open questions
-- `docs/specs/` — per-module specs (M0 modules written; later ones written just in time)
+- `docs/known_issues.md`, `docs/scope_plan.md` — open issues and the oscilloscope plan
 - `docs/hardware/colorlight-5a-75b.md` — board facts, limits, what is still unconfirmed
 - `docs/diagrams/` — Mermaid diagrams: Ethernet layering, ITCH, order book, FPGA pipeline
 - `docs/reference/` — primary specs: ITCH 5.0, MoldUDP64 (PDFs from nasdaqtrader.com)

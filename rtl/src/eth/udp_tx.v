@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// udp_tx -- Ethernet + IPv4 + UDP headers in front of a fixed-length payload (spec: docs/specs/udp_tx.md)
+// udp_tx -- Ethernet + IPv4 + UDP headers in front of a fixed-length payload
 //   packet = 42 header bytes (constants, incl. the IPv4 checksum computed at elaboration) + PAY_LEN payload bytes.
 //   FIXED length => ip_len / udp_len are constants; ident = 0 with DF set => the IPv4 header checksum is constant.
 //   UDP checksum = 0 (allowed over IPv4). No FCS, no preamble, no padding: eth_mac_tx adds those.
@@ -13,7 +13,6 @@
 // Errors (each packet counted once in cnt_err; the frame is still sent with exactly PAY_LEN payload bytes):
 //   no sop on the first byte | eop too early (rest padded with 00, rest of the producer's packet NOT read) |
 //   no eop on byte PAY_LEN | pay_valid low while a byte was needed (underrun: 00 is sent).
-// FIX (vs pseudocode): the pseudocode had two modules in one file; event_formatter now lives in top/.
 module udp_tx #(
     parameter [47:0] DST_MAC  = 48'h02_00_00_00_00_01,
     parameter [47:0] SRC_MAC  = 48'h02_00_00_00_00_02,

@@ -373,7 +373,7 @@ module itch_parser_tb;
                  n_records, n_cls[0], n_cls[1], n_cls[2], n_cls[3], n_cls[4], n_ovf_seen);
         $display("  stalls inside a message %0d, orphan bytes %0d, noeop+1-byte double count %0d, mid-message resets %0d",
                  n_stall_in_msg, n_orphan, n_double, n_resets_mid);
-        $display("  MEASURED eop cycle -> out_valid cycle: min %0d max %0d (spec: 1)", lat_eop_min, lat_eop_max);
+        $display("  MEASURED eop cycle -> out_valid cycle: min %0d max %0d (expected: 1)", lat_eop_min, lat_eop_max);
         $display("  MEASURED sop -> out_valid at 1 byte/cycle (phase 2, %0d records):", n_lat_sop);
         $display("    A %0d..%0d  F %0d..%0d  E %0d..%0d  C %0d..%0d  X %0d..%0d  D %0d..%0d  U %0d..%0d",
                  lat_sop_min[0], lat_sop_max[0], lat_sop_min[1], lat_sop_max[1], lat_sop_min[2], lat_sop_max[2],

@@ -22,7 +22,7 @@
 //   T3 free 5 slots, alloc 5 -> exactly those 5 back in FIFO order
 //   T4 free NULL -> ignored, cnt_bad_free += 1, free_count unchanged
 //   T5 reset while a FIFO refill is in flight
-//   T6 random: spec mix (alloc 40 / free 40 / both 10 / idle 10) plus fill-heavy and
+//   T6 random: mix (alloc 40 / free 40 / both 10 / idle 10) plus fill-heavy and
 //      drain-heavy phases so the recycled (FIFO) path and exhaustion are hit many times
 //   Coverage gate: FAIL if recycled allocs, refused allocs, alloc+free in one cycle, full
 //   exhaustion or a refill bubble never happened.
@@ -218,7 +218,7 @@ module free_list_tb;
         end
     endtask
 
-    // the spec mix: alloc 40 / free 40 / both 10 / idle 10
+    // the mix: alloc 40 / free 40 / both 10 / idle 10
     task rnd_spec(input integer n);
         integer i, r;
         begin

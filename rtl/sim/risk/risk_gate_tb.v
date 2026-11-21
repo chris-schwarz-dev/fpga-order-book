@@ -1,4 +1,4 @@
-// risk_gate_tb -- self-checking testbench for rtl/src/risk/risk_gate.v (spec: docs/specs/risk_gate.md)
+// risk_gate_tb -- self-checking testbench for rtl/src/risk/risk_gate.v
 // Run: rtl/sim/run_tests.sh risk_gate   (PRE: python -m tools.risk_vectors; CNT_W=16 and CNT_W=3 = saturation)
 // Seed: vvp ... +SEED=<n>  (gaps between requests)
 //

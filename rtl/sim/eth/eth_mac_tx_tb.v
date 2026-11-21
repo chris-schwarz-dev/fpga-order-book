@@ -1,4 +1,4 @@
-// eth_mac_tx_tb -- self-checking bench for rtl/src/eth/eth_mac_tx.v (spec: docs/specs/eth_tx.md section 3)
+// eth_mac_tx_tb -- self-checking bench for rtl/src/eth/eth_mac_tx.v
 // Run: rtl/sim/run_tests.sh eth_mac_tx
 //
 // Source: a udp_tx-like producer (registered valid, holds its byte until in_ready), random frame lengths

@@ -1,4 +1,4 @@
-// moldudp64_rx_tb -- self-checking testbench for rtl/src/itch/moldudp64_rx.v (spec: docs/specs/moldudp64_rx.md)
+// moldudp64_rx_tb -- self-checking testbench for rtl/src/itch/moldudp64_rx.v
 // Run: rtl/sim/run_tests.sh moldudp64_rx   (PRE step: python -m tools.mold_vectors -> build/sim/mold_*.hex)
 // Seed: vvp ... +SEED=<n>  (stall / inter-packet gap pattern; the packets come from the Python seed)
 //

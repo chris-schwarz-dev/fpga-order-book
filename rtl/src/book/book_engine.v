@@ -79,9 +79,9 @@ module book_engine #(
     reg        m_reuse;             // U: the new order reuses the old order's slot (no alloc)
     reg [3:0]  m_result;
     reg [4:0]  m_cycles;
-    reg [SLOT_W-1:0] t_lat;         // FIX: was used but never declared (old tail, latched in S_A_LVL)
-    reg        over, full, partial; // FIX: S_R_NODE decode, set in always @(*), read in the clocked block
-    reg        do_remove;           // FIX: REMOVE_NODE requested (S_R_NODE full / S_U_MAP2), see end of always @(*)
+    reg [SLOT_W-1:0] t_lat;         // was used but never declared (old tail, latched in S_A_LVL)
+    reg        over, full, partial; // S_R_NODE decode, set in always @(*), read in the clocked block
+    reg        do_remove;           // REMOVE_NODE requested (S_R_NODE full / S_U_MAP2), see end of always @(*)
 
     // ---- order_map ----
     reg               map_req_valid;   reg [1:0] map_req_op;
@@ -153,8 +153,22 @@ module book_engine #(
         .cnt_underflow(a_cnt_under), .degraded(a_degraded));
 
     wire [SLOT_W-1:0] prev_tail = m_side ? a_prev_tail : b_prev_tail;   // valid in S_A_LVL
+    wire              lvl_reject = m_side ? a_reject : b_reject;        // valid in S_A_LVL
+
+    // level_book rejects an ADD whose price ranks below all N levels of a full side. Such an order is still
+    // stored and mapped (so E/C/X/D/U find it and free its slot) but no level counts it. `tracked` remembers
+    // that per slot: a later REDUCE/REMOVE for an untracked order must not reach level_book, or it would
+    // subtract from whatever level has been created at the same price since.
+    // A reject also sets `degraded`: from then on a level that comes into the top N later can miss the
+    // rejected orders' quantity (the same top-N limit as a dropped level).
+    // The bit is read into a register one state early (S_R_MAP / S_U_MAP1, when m_slot is loaded), so it is a
+    // plain flop on the path that enables the level registers.
+    reg tracked_mem [0:(1<<SLOT_W)-1];                  // written in S_A_LVL
+    reg node_tracked;                                   // valid in S_R_NODE / S_U_MAP2
+    reg rej_seen;
+
     assign ready    = map_ready;
-    assign degraded = b_degraded | a_degraded;
+    assign degraded = b_degraded | a_degraded | rej_seen;
 
 
 
@@ -267,7 +281,7 @@ always @(*) begin
                 st_data_side = st_rd_side;
                 st_data_price = st_rd_price;  
                 st_data_qty = st_rd_qty - m_shares;
-                lb_valid = 1;  
+                lb_valid = node_tracked;
                 lb_op = L_REDUCE;  
                 lb_side = st_rd_side;
                 lb_price = st_rd_price;  
@@ -299,12 +313,12 @@ always @(*) begin
     endcase
 
 // REMOVE_NODE (2f): node n = st_rd_* (valid in S_R_NODE / S_U_MAP2).
-// FIX: was a task called from this block. @(*) is NOT sensitive to signals read only inside a task
+// was a task called from this block. @(*) is NOT sensitive to signals read only inside a task
 //      body, so when st_rd_prev/st_rd_next changed the block did not re-run and drove the PREVIOUS
 //      read's pointers (sim only: synthesis builds the right logic -> sim/synth mismatch).
 //      Same "unlink logic exists once" property, written inline behind a flag.
 if (do_remove) begin
-    lb_valid = 1;
+    lb_valid = node_tracked;                 // an order level_book never counted is not removed from it
     lb_op = L_REMOVE;  
     lb_side = st_rd_side;  
     lb_price = st_rd_price;  
@@ -335,6 +349,7 @@ always @(posedge clk) begin
         state <= S_IDLE;  
         done_valid <= 0;  
         m_reuse <= 0;  
+        rej_seen <= 0;
         max_cycles <= 0;
         cnt_ok <= 0;
         cnt_unknown <= 0;
@@ -401,6 +416,8 @@ always @(posedge clk) begin
                     else if (map_resp_full)  begin m_result <= R_MAP_FULL; state <= S_DONE;  end
                     else                     state <= S_A_LVL;
             S_A_LVL: begin t_lat <= prev_tail;
+                    tracked_mem[m_slot] <= !lvl_reject;
+                    if (lvl_reject) rej_seen <= 1;
                     if (prev_tail != NULL)   state <= S_A_LINK;
                     else                     begin m_result <= R_OK; state <= S_DONE; end
                     end
@@ -408,14 +425,14 @@ always @(posedge clk) begin
 
             S_R_W1:  state <= S_R_MAP;
             S_R_MAP: if (!map_resp_hit) begin m_result <= R_UNKNOWN; state <= S_DONE; end
-                    else               begin m_slot <= map_resp_slot; state <= S_R_NODE; end
+                    else               begin m_slot <= map_resp_slot; node_tracked <= tracked_mem[map_resp_slot]; state <= S_R_NODE; end
             S_R_NODE: begin m_result <= over ? ((m_kind == K_EXEC) ? R_OVERFILL : R_OVERCANCEL) : R_OK;
                     state <= S_DONE;
                     end
 
             S_U_W1:   state <= S_U_MAP1;
             S_U_MAP1: if (!map_resp_hit) begin m_result <= R_UNKNOWN; state <= S_DONE; end
-                    else               begin m_slot <= map_resp_slot; state <= S_U_MAP2; end
+                    else               begin m_slot <= map_resp_slot; node_tracked <= tracked_mem[map_resp_slot]; state <= S_U_MAP2; end
             S_U_MAP2: if (map_resp_hit)                     begin m_result <= R_DUP;     state <= S_DONE; end
                     else if (m_price == 0 || m_shares == 0) begin m_result <= R_BAD_ADD; state <= S_DONE; end
                     else begin m_side <= st_rd_side;  m_ref <= m_new_ref;  m_reuse <= 1;

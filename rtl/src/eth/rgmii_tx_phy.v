@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// rgmii_tx_phy -- GMII-style bytes (1 per clk125 cycle) -> RGMII DDR pins (spec: docs/specs/eth_tx.md section 2).
+// rgmii_tx_phy -- GMII-style bytes (1 per clk125 cycle) -> RGMII DDR pins.
 //
 // Per cycle: first half (txc high)  txd = tx_data[3:0], tx_ctl = tx_en
 //            second half (txc low)  txd = tx_data[7:4], tx_ctl = tx_en ^ tx_er
@@ -9,13 +9,9 @@
 // ODDRX1F: D0/D1 are registered on the rising SCLK edge; Q = D0 for the following high phase, D1 for the
 // low phase after it. So the byte presented in cycle n is on the pins during cycle n+1 (1 cycle latency).
 //
-// FIX (vs your version): "begin module" / "paramter" / pseudocode port; the loop ran i < 3 (4 data bits
-//   need 0..3) and put u_ctl/u_clk inside the loop (3 copies each driving the same pin); SystemVerilog
-//   `int i++` in a plain Verilog generate -> genvar; "SIM=1 begin" -> generate if (SIM); the SIM model's
-//   txd/ctl/txc regs did not drive the ports; .RST(0) -> 1'b0.
-//   Answer to the "! check" note: D0 is registered on the rising edge and goes out FIRST (high phase),
-//   D1 the half cycle after, both from the SAME clock edge -> the rise/fall nibble pair belongs to one
-//   byte, one cycle after it was presented. The SIM model below does exactly that.
+// D0 is registered on the rising edge and goes out FIRST (high phase), D1 the half cycle after, both from the
+// SAME clock edge -> the rise/fall nibble pair belongs to one byte, one cycle after it was presented. The SIM
+// model below does exactly that.
 module rgmii_tx_phy #(
     parameter SIM = 0,
     parameter TXC_SHIFT = 0            // 1: txc from clk125_90 (only if the PHY does not delay TXC)

@@ -38,13 +38,12 @@ module moldudp64_rx #(
 
     wire [15:0] nxt_count = {count[7:0], in_data};
 
-    // FIX: everything below this line was pseudocode; translated to Verilog.
     localparam [CNT_W-1:0] CNT_MAX = {CNT_W{1'b1}};
-    reg        trail_mode;          // FIX: SKIP after a proper end (last msg / heartbeat / EOS): extra bytes = trailing
+    reg        trail_mode;          // SKIP after a proper end (last msg / heartbeat / EOS): extra bytes = trailing
     reg        trail_seen;          //      cnt_trail counts once per packet
 
-    // FIX: the pseudocode decides with `state`, but on a sop byte that register still holds the
-    //      PREVIOUS packet's state. cur / i = state / header index of THIS byte (itch_parser's t / i trick).
+    // On a sop byte `state` still holds the PREVIOUS packet's state, so decisions use
+    //      cur / i = state / header index of THIS byte (itch_parser's t / i trick).
     wire [2:0]  cur      = in_sop ? S_HDR : state;
     wire [4:0]  i        = in_sop ? 5'd0  : hdr_idx;
     wire        hdr_done = (cur == S_HDR) && (i == 19);          // header byte 19: decide now
@@ -55,7 +54,7 @@ module moldudp64_rx #(
     wire [63:0] gap_n    = seq - expected_seq;
     wire [15:0] len_now  = {len_hi, in_data};
 
-    // FIX: "where does the packet go after THIS byte" as one combinational value. Needed for the eop
+    // "where does the packet go after THIS byte" as one combinational value. Needed for the eop
     //      decision: "truncated" = the packet still owed bytes, i.e. the next state is not IDLE/SKIP.
     //      Reading the register `state` there would be one byte late.
     reg [2:0] nxt_state;
@@ -72,7 +71,7 @@ module moldudp64_rx #(
     wire open_after = (nxt_state == S_HDR) || (nxt_state == S_LEN_HI) || (nxt_state == S_LEN_LO) || (nxt_state == S_MSG);
     wire open_prev  = (state == S_HDR) || (state == S_LEN_HI) || (state == S_LEN_LO) || (state == S_MSG);
 
-    // FIX: cnt_trunc can have up to TWO reasons in one edge (previous packet never got its eop, AND
+    // cnt_trunc can have up to TWO reasons in one edge (previous packet never got its eop, AND
     //      this sop byte is also an eop = 1-byte packet). Two "cnt_trunc <= cnt_trunc + 1" in one edge
     //      would give +1 (last NBA wins, the itch_parser bug). So: add them first, assign once.
     wire [1:0] n_trunc = (in_sop && open_prev)                        // packet ended without eop

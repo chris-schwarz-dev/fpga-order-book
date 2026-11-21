@@ -1,4 +1,4 @@
-// eth_udp_rx_tb -- self-checking testbench for rtl/src/eth/eth_udp_rx.v (spec: docs/specs/eth_udp_rx.md)
+// eth_udp_rx_tb -- self-checking testbench for rtl/src/eth/eth_udp_rx.v
 // Run: rtl/sim/run_tests.sh eth_udp_rx   (PRE step: python -m tools.udp_vectors -> build/sim/udp_*.hex)
 // Seed: vvp ... +SEED=<n>  (inter-frame gaps / stalls; the frames come from the Python seed)
 //

@@ -5,7 +5,7 @@ Run from the repo root:   python -m pytest python/tests/test_codec.py -q
 Every expected byte string below was written by hand from the ITCH 5.0 spec field tables
 (offsets/lengths), field by field, never copied from codec output.
 
-API these tests pin down (see the pseudocode for the full contract):
+API these tests pin down:
   - LENGTHS: dict type-char -> message length in bytes (the ITCH "length" of each message).
   - Message classes: frozen dataclasses, keyword-only, header fields locate/tracking/ts default 0,
     class attribute TYPE = the type char.
