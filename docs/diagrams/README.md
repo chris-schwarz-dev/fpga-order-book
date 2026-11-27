@@ -16,4 +16,4 @@ Status tags are used in every diagram:
 
 Primary sources (in `docs/reference/`):
 - `itch-5.0-spec.pdf`: Nasdaq TotalView-ITCH 5.0
-- `moldudp64-spec.pdf`: MoldUDP64 v1.00
+- `moldudp64-spec.pdf`: MoldUDP64 v1.00 (not included, see README.md in this folder)

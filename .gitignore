@@ -12,3 +12,6 @@ sim/out/
 *.config
 __pycache__/
 .venv/
+
+# third-party specifications (download separately, see docs/reference/README.md)
+docs/reference/*.pdf

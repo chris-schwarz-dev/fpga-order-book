@@ -158,3 +158,7 @@ How it works, in pictures: [`docs/diagrams/`](docs/diagrams/README.md).
 
 Start with [`docs/roadmap.md`](docs/roadmap.md) and
 [`docs/hardware/colorlight-5a-75b.md`](docs/hardware/colorlight-5a-75b.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The Nasdaq specifications referenced in `docs/reference/` are not included.
