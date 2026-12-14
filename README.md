@@ -22,11 +22,12 @@ The goal is experience with FPGA development and an understanding of order-book 
 infrastructure. Who wrote what:
 
 - **By me:** the first versions of the core book modules (`order_map`, `order_store`, `free_list`,
-  `level_book`, `book_engine`, `itch_parser`), the basic building blocks in `rtl/src/prim/`, and the ITCH
-  codec `python/itch/codec.py`. Claude Code found bugs in them and suggested improvements.
-- **By Claude Code, from my drafts and outlines:** the Ethernet and UDP modules (`eth_udp_rx`,
-  `moldudp64_rx`, `eth_mac_tx`, `rgmii_tx_phy`, `rx_to_core`, `udp_tx`), `core_top`, the V1 and V2 top
-  levels and their helpers (`event_formatter`, `latency_readout`, `replay_bram`, `stats_uart`).
+  `level_book`, `book_engine`, `itch_parser`), the Ethernet and UDP modules (`eth_udp_rx`,
+  `moldudp64_rx`, `eth_mac_tx`, `rgmii_tx_phy`, `rx_to_core`, `udp_tx`), the basic building blocks in
+  `rtl/src/prim/`, and the ITCH codec `python/itch/codec.py`. Claude Code found bugs in them and suggested
+  improvements.
+- **By Claude Code, from my drafts and outlines:** `core_top`, the V1 and V2 top levels and their helpers
+  (`event_formatter`, `latency_readout`, `replay_bram`, `stats_uart`).
 - **By Claude Code:** the testbenches and test-vector generators written since 2026-11-16 (each one is
   checked against a deliberately broken copy of the module, a mutation test), the build and bring-up
   scripts, the board pin file, the documentation, and the fix for the rejected-order bug in `book_engine`
